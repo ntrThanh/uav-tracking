@@ -1,0 +1,21 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<annotation>
+  <folder>28fa1f4b-1794901846</folder>
+  <filename>d7340ee2-screenshot_58_cropped.jpg</filename>
+  <path>resources/data/28fa1f4b-1794901846/d7340ee2-screenshot_58_cropped.jpg</path>
+  <size>
+    <width>119</width>
+    <height>92</height>
+    <depth>3</depth>
+  </size>
+  <object>
+    <name>30-K2-9523</name>
+    <difficult>0</difficult>
+    <bndbox>
+      <xmin>3.0</xmin>
+      <ymin>3.0</ymin>
+      <xmax>116.0</xmax>
+      <ymax>89.0</ymax>
+    </bndbox>
+  </object>
+</annotation>

@@ -1,0 +1,21 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<annotation>
+  <folder>28fa1f4b-1794901846</folder>
+  <filename>screenshot_184_cropped.jpg</filename>
+  <path>resources/data/28fa1f4b-1794901846/screenshot_184_cropped.jpg</path>
+  <size>
+    <width>81</width>
+    <height>58</height>
+    <depth>3</depth>
+  </size>
+  <object>
+    <name>90-B3-31467</name>
+    <difficult>0</difficult>
+    <bndbox>
+      <xmin>3.0</xmin>
+      <ymin>3.0</ymin>
+      <xmax>78.0</xmax>
+      <ymax>55.0</ymax>
+    </bndbox>
+  </object>
+</annotation>

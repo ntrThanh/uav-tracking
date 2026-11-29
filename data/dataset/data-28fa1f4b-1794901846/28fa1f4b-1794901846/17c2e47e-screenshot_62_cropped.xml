@@ -1,0 +1,21 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<annotation>
+  <folder>28fa1f4b-1794901846</folder>
+  <filename>17c2e47e-screenshot_62_cropped.jpg</filename>
+  <path>resources/data/28fa1f4b-1794901846/17c2e47e-screenshot_62_cropped.jpg</path>
+  <size>
+    <width>73</width>
+    <height>73</height>
+    <depth>3</depth>
+  </size>
+  <object>
+    <name>29-P1-87099</name>
+    <difficult>0</difficult>
+    <bndbox>
+      <xmin>3.0</xmin>
+      <ymin>3.0</ymin>
+      <xmax>69.99999999999999</xmax>
+      <ymax>69.99999999999999</ymax>
+    </bndbox>
+  </object>
+</annotation>

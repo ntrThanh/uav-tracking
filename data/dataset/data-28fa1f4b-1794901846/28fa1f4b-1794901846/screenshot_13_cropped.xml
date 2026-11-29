@@ -1,0 +1,21 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<annotation>
+  <folder>28fa1f4b-1794901846</folder>
+  <filename>screenshot_13_cropped.jpg</filename>
+  <path>resources/data/28fa1f4b-1794901846/screenshot_13_cropped.jpg</path>
+  <size>
+    <width>111</width>
+    <height>32</height>
+    <depth>3</depth>
+  </size>
+  <object>
+    <name>30H-62838</name>
+    <difficult>0</difficult>
+    <bndbox>
+      <xmin>3.0</xmin>
+      <ymin>3.0</ymin>
+      <xmax>108.0</xmax>
+      <ymax>29.0</ymax>
+    </bndbox>
+  </object>
+</annotation>

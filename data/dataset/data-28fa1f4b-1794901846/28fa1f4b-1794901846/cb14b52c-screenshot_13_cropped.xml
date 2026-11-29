@@ -1,0 +1,21 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<annotation>
+  <folder>28fa1f4b-1794901846</folder>
+  <filename>cb14b52c-screenshot_13_cropped.jpg</filename>
+  <path>resources/data/28fa1f4b-1794901846/cb14b52c-screenshot_13_cropped.jpg</path>
+  <size>
+    <width>98</width>
+    <height>25</height>
+    <depth>3</depth>
+  </size>
+  <object>
+    <name>30A-65315</name>
+    <difficult>0</difficult>
+    <bndbox>
+      <xmin>3.0</xmin>
+      <ymin>3.0</ymin>
+      <xmax>95.0</xmax>
+      <ymax>22.0</ymax>
+    </bndbox>
+  </object>
+</annotation>

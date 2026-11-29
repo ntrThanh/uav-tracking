@@ -1,0 +1,21 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<annotation>
+  <folder>28fa1f4b-1794901846</folder>
+  <filename>screenshot_4_cropped.jpg</filename>
+  <path>resources/data/28fa1f4b-1794901846/screenshot_4_cropped.jpg</path>
+  <size>
+    <width>67</width>
+    <height>18</height>
+    <depth>3</depth>
+  </size>
+  <object>
+    <name>43A-80059</name>
+    <difficult>0</difficult>
+    <bndbox>
+      <xmin>3.0</xmin>
+      <ymin>3.0</ymin>
+      <xmax>64.0</xmax>
+      <ymax>15.0</ymax>
+    </bndbox>
+  </object>
+</annotation>

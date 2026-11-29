@@ -1,0 +1,21 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<annotation>
+  <folder>28fa1f4b-1794901846</folder>
+  <filename>719e624c-screenshot_119_cropped.jpg</filename>
+  <path>resources/data/28fa1f4b-1794901846/719e624c-screenshot_119_cropped.jpg</path>
+  <size>
+    <width>70</width>
+    <height>61</height>
+    <depth>3</depth>
+  </size>
+  <object>
+    <name>35H-07247</name>
+    <difficult>0</difficult>
+    <bndbox>
+      <xmin>0.25</xmin>
+      <ymin>3.0</ymin>
+      <xmax>67.0</xmax>
+      <ymax>58.50000000000001</ymax>
+    </bndbox>
+  </object>
+</annotation>
