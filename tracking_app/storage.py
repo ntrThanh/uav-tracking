@@ -172,6 +172,64 @@ class SessionStore:
                 FROM points WHERE session_id=? AND track_id=? ORDER BY frame_id""", (session_id, track_id)).fetchall()
         return [dict(row) for row in rows]
 
+    # ------------------------------------------------------------------ session images and heatmaps
+    def session_image_path(self, session_id: str, name: str) -> Path:
+        """Session-level image (not tied to a track), e.g. the background frame or a saved heatmap."""
+        if not session_id.isalnum() or not name.replace("_", "").isalnum():
+            raise ValueError("Invalid session image identifier")
+        return self.path.parent / "evidence" / session_id / f"{name}.jpg"
+
+    def save_session_image(self, session_id: str, name: str, image: np.ndarray) -> Path:
+        ok, encoded = cv2.imencode(".jpg", image, [cv2.IMWRITE_JPEG_QUALITY, 90])
+        if not ok:
+            raise RuntimeError("Could not encode session image")
+        target = self.session_image_path(session_id, name)
+        target.parent.mkdir(parents=True, exist_ok=True)
+        temporary = target.with_suffix(".tmp")
+        temporary.write_bytes(encoded.tobytes())
+        temporary.replace(target)
+        return target
+
+    def session_classes(self, session_id: str) -> list[str]:
+        with self._db() as db:
+            rows = db.execute("SELECT DISTINCT class_name FROM points WHERE session_id=? ORDER BY class_name",
+                              (session_id,)).fetchall()
+        return [row["class_name"] for row in rows]
+
+    def heatmap_points(self, session_id: str):
+        from .heatmap import TrackPoints
+        with self._db() as db:
+            rows = db.execute("""SELECT track_id, video_time, x, y, y2 - y1, class_name FROM points
+                WHERE session_id=? ORDER BY track_id, frame_id""", (session_id,)).fetchall()
+        return TrackPoints.from_rows([tuple(row) for row in rows])
+
+    def heatmap_background(self, session_id: str) -> tuple[np.ndarray | None, tuple[int, int]]:
+        """A full frame of the session to draw on, and the frame size (width, height).
+
+        Sessions save their first frame as ``background.jpg``. Older sessions fall back to the
+        most recent trajectory image (a full frame with one track drawn on it), and sessions
+        with no image at all to a blank canvas sized from the largest box coordinates."""
+        candidates = [self.session_image_path(session_id, "background")]
+        with self._db() as db:
+            rows = db.execute("""SELECT path FROM evidence WHERE session_id=? AND kind='trajectory'
+                ORDER BY frame_id DESC LIMIT 1""", (session_id,)).fetchall()
+            extent = db.execute("SELECT MAX(x2), MAX(y2) FROM points WHERE session_id=?", (session_id,)).fetchone()
+        candidates += [self.path.parent / row["path"] for row in rows]
+        for path in candidates:
+            if path.is_file():
+                image = cv2.imread(str(path))
+                if image is not None:
+                    return image, (image.shape[1], image.shape[0])
+        width, height = (int(np.ceil(v)) if v else 0 for v in extent)
+        return None, (max(width, 64), max(height, 64))
+
+    def build_heatmap(self, session_id: str, options, legend: bool = True):
+        """Compute and render one heatmap of a session; returns (HeatmapResult, BGR image)."""
+        from .heatmap import compute, render
+        background, size = self.heatmap_background(session_id)
+        result = compute(self.heatmap_points(session_id), size, options, drop_bottom_edge=background is not None)
+        return result, render(result, background, legend)
+
     def export_excel(self, session_id: str, target: Path) -> Path:
         from .excel import write_xlsx
         summary = [["Track ID", "License plate", "OCR confidence", "Vehicle type", "Start (s)",
@@ -209,4 +267,30 @@ class SessionStore:
                 detail.append([item["track_id"], item["plate"], point["frame_id"], point["video_time"],
                                point["x"], point["y"], point["x1"], point["y1"], point["x2"], point["y2"],
                                point["class_name"], point["confidence"]])
-        return write_xlsx(target, [("Vehicles", summary), ("Speeding", violations), ("Trajectory", detail)])
+        heatmaps = self._heatmap_sheet(session_id, target, evidence_target) if tracks else [["No trajectory points"]]
+        return write_xlsx(target, [("Vehicles", summary), ("Speeding", violations), ("Trajectory", detail),
+                                   ("Heatmap", heatmaps)])
+
+    def _heatmap_sheet(self, session_id: str, target: Path, folder: Path) -> list[list]:
+        """One image per analysis mode next to the workbook, and each map summed over a coarse
+        grid of the frame so zones can be compared or charted in the spreadsheet."""
+        from .heatmap import MODE_LABELS, MODES, HeatmapOptions, zone_table
+        rows: list[list] = [["Mode", "Unit", "Tracks", "Points", "Total", "Peak X", "Peak Y", "Image"]]
+        tables = []
+        folder.mkdir(parents=True, exist_ok=True)
+        for mode in MODES:
+            result, image = self.build_heatmap(session_id, HeatmapOptions(mode=mode))
+            destination = folder / f"heatmap_{mode}.jpg"
+            ok, encoded = cv2.imencode(".jpg", image, [cv2.IMWRITE_JPEG_QUALITY, 90])
+            if ok:
+                destination.write_bytes(encoded.tobytes())
+            stats = result.stats
+            peak = stats.get("peak_xy", (None, None))
+            total = round(stats["total"], 1) if "total" in stats else None
+            rows.append([MODE_LABELS[mode], stats["unit"], stats["tracks"], stats["points"], total,
+                         peak[0], peak[1], str(destination.relative_to(target.parent)) if ok else None])
+            tables.append((mode, zone_table(result)))
+        for mode, table in tables:
+            unit = "max vehicles in zone" if mode == "flow" else "vehicle-seconds in zone"
+            rows += [[], [f"{MODE_LABELS[mode]}: {unit}"], *table]
+        return rows

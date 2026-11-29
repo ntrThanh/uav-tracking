@@ -169,10 +169,15 @@ class SessionRunner:
                 self.status = "running"
             self.store.running(session_id)
             try:
+                background_saved = False
                 with pipeline, source:
                     for frame in source:
                         if self.stop_event.is_set():
                             break
+                        if not background_saved:
+                            # Clean full frame for session-level views such as heatmaps.
+                            writer.submit(self.store.save_session_image, session_id, "background", frame.image)
+                            background_saved = True
                         inference_started = time.perf_counter()
                         tracking, reads = pipeline.process(frame)
                         inference_ms = (time.perf_counter() - inference_started) * 1000

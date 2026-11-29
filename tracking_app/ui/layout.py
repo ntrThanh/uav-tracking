@@ -288,6 +288,7 @@ def _history_page(app, page) -> None:
     top.grid(row=0, column=0, sticky="ew", pady=(0, 20))
     _text(top, "Detected vehicles and license plates", size=12, weight="bold").pack(side="left")
     ttk.Button(top, text="Export Excel", command=app._export).pack(side="right")
+    ttk.Button(top, text="Heatmap", command=app._show_heatmap).pack(side="right", padx=(0, 10))
     ttk.Button(top, text="Retry selected OCR", command=app._retry_ocr).pack(side="right", padx=(0, 10))
     filters = ttk.Frame(panel)
     filters.grid(row=1, column=0, sticky="ew", pady=(0, 16))

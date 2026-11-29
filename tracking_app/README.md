@@ -93,3 +93,19 @@ When a vehicle's speed exceeds the limit, the app saves a full-frame snapshot on
 Speed accuracy depends on the calibration. An error of 10% in the entered distances gives a 10% error in speed. Boxes of tall vehicles seen at an angle place the contact point slightly off the road, and the homography is valid only for a flat road. Check the calibration against a vehicle driven at a known speed before using the values for enforcement.
 
 Trajectories use the bottom center of each detection box, measured in pixels in the original video. They are not GPS coordinates. If a vehicle loses its track and gets a new ID, the app does not automatically join the two segments. OCR can be wrong for blurred or occluded plates.
+
+## Traffic heatmaps
+
+Click **Heatmap** on **Session history** to analyze where vehicles were in the selected session. The maps are computed from the trajectory points stored in SQLite, so sessions recorded before this feature can be analyzed too, and nothing extra runs during inference. Each point is a vehicle's road contact point (bottom center of its box).
+
+| Analysis | What each place shows | Typical use |
+|---|---|---|
+| Occupancy | Vehicle-seconds spent there, per 40×40 px | Busy areas, congestion, waiting zones |
+| Traffic flow | Number of distinct vehicles that passed through | Main lanes and turning paths; a vehicle waiting in one spot still counts once |
+| Slow / stopped | Vehicle-seconds while the contact point moved less than **Slow below** box heights per second (default 0.3) | Queues, illegal parking, stops near crossings |
+
+Filter by vehicle class and by video time (**From** / **To** in seconds), adjust the opacity, and click **Save image** to keep a PNG. The status line shows the number of tracks and points, the total vehicle-seconds and the hotspot position. Speed in the slow analysis is measured in box heights per second, so it does not depend on the distance to the camera and needs no speed calibration.
+
+Sessions save their first frame as `evidence/<session_id>/background.jpg` to draw the maps on. Older sessions use their latest trajectory image instead. Points of boxes ending within 1% of the frame height from the bottom edge are ignored: those vehicles are cut off by the frame, so the box bottom is the border, not the road contact point. A gap longer than 1 s in a track counts as a lost track, not as presence.
+
+Excel export adds a **Heatmap** sheet and the three heatmap images (`heatmap_occupancy.jpg`, `heatmap_flow.jpg`, `heatmap_slow.jpg`) to the evidence folder. The sheet lists each analysis with its totals and hotspot, then each map summed over an 8 × 6 grid of the frame (vehicle-seconds per zone, or the largest vehicle count in the zone for flow) so zones can be compared or charted in the spreadsheet. The heatmap code is in `tracking_app/heatmap.py`.

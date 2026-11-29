@@ -383,6 +383,14 @@ class DesktopApp:
             except Exception as exc:
                 messagebox.showerror("Could not export Excel", str(exc), parent=self.root)
 
+    def _show_heatmap(self) -> None:
+        session_id = self._current_session()
+        if not session_id:
+            messagebox.showinfo("Heatmap", "No session is available.", parent=self.root)
+            return
+        from .heatmap_window import HeatmapWindow
+        HeatmapWindow(self.root, self.store, session_id, self.session_box.get() or session_id)
+
     def _retry_ocr(self) -> None:
         selected = self.table.selection()
         session_id = self._current_session()
