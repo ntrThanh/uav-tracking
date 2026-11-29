@@ -190,10 +190,10 @@
 
 \addchap{Tóm tắt}
 % 150-250 từ, MỘT đoạn duy nhất, đủ 5 ý: bài toán, ứng dụng, dữ liệu, phương pháp, kết quả chính.
-Theo vết đa đối tượng trong video từ thiết bị bay không người lái là nền tảng cho giám sát và thống kê giao thông. Góc nhìn từ trên cao, đối tượng nhỏ, che khuất và camera chuyển động làm suy giảm cả phát hiện lẫn duy trì định danh. Báo cáo khảo sát ba bộ phát hiện YOLO11m, Faster R-CNN và RF-DETR-M kết hợp năm bộ theo vết SORT, DeepSORT, ByteTrack, OC-SORT và BoT-SORT trên VisDrone2019-MOT. Các bộ phát hiện được tinh chỉnh trên VisDrone2019-DET đã loại ảnh trùng nguồn video với tập đánh giá. Mười lăm tổ hợp dùng chung bộ nhớ đệm phát hiện; ngưỡng được chọn trên tập xác thực, sau đó đánh giá trên test-dev theo năm lớp. Kết quả cho thấy BoT-SORT đạt HOTA cao nhất với cả ba bộ phát hiện, trong đó Faster R-CNN đạt 51,68 và YOLO11m đạt 51,67. Thí nghiệm dùng nhãn chuẩn thay phát hiện cho thấy khoảng cách 37,92--43,48 điểm HOTA, gợi ý phát hiện là yếu tố giới hạn chính. YOLO11m kết hợp ByteTrack đạt 101,0 khung hình/giây trong phép đo xử lý trên NVIDIA L4. Dựa trên kết quả này, nhóm xây dựng một ứng dụng desktop giám sát giao thông chạy bằng ONNX Runtime, tích hợp theo vết phương tiện, phát hiện và đọc biển số, ước lượng tốc độ qua phép biến đổi phối cảnh cùng lưu trữ và xuất minh chứng; phát hiện vượt đèn đỏ được để lại cho hướng phát triển.
+Theo vết đa đối tượng trong video từ thiết bị bay không người lái là nền tảng cho giám sát và thống kê giao thông. Góc nhìn từ trên cao, đối tượng nhỏ, che khuất và camera chuyển động làm suy giảm cả phát hiện lẫn duy trì định danh. Báo cáo khảo sát ba bộ phát hiện YOLO11m, Faster R-CNN và RF-DETR-M kết hợp năm bộ theo vết SORT, DeepSORT, ByteTrack, OC-SORT và BoT-SORT trên VisDrone2019-MOT. Các bộ phát hiện được tinh chỉnh trên VisDrone2019-DET đã loại ảnh trùng nguồn video với tập đánh giá. Mười lăm tổ hợp dùng chung bộ nhớ đệm phát hiện; ngưỡng được chọn trên tập xác thực, sau đó đánh giá trên test-dev theo năm lớp. Kết quả cho thấy BoT-SORT đạt HOTA cao nhất với cả ba bộ phát hiện, trong đó Faster R-CNN đạt 51,68 và YOLO11m đạt 51,67. Thí nghiệm dùng nhãn chuẩn thay phát hiện cho thấy khoảng cách 37,92--43,48 điểm HOTA, gợi ý phát hiện là yếu tố giới hạn chính. YOLO11m kết hợp ByteTrack đạt 101,0 khung hình/giây trong phép đo xử lý trên NVIDIA L4. Nhóm còn xây dựng bộ dữ liệu 200 đoạn video camera giao thông Việt Nam có nhãn rà soát thủ công; trên bộ này, trọng số tinh chỉnh VisDrone kém hơn trọng số COCO gốc ở cả ba bộ phát hiện, cho thấy tinh chỉnh theo miền drone làm giảm khả năng tổng quát sang góc nhìn camera đặt thấp. Dựa trên các kết quả này, nhóm xây dựng một ứng dụng desktop giám sát giao thông chạy bằng ONNX Runtime, tích hợp theo vết phương tiện, phát hiện và đọc biển số, ước lượng tốc độ qua phép biến đổi phối cảnh, bản đồ nhiệt phân tích giao thông cùng lưu trữ và xuất minh chứng; phát hiện vượt đèn đỏ được để lại cho hướng phát triển.
 
 \vspace{0.4cm}
-\noindent\textbf{Từ khóa:} theo vết đa đối tượng, video drone, VisDrone, phát hiện đối tượng nhỏ, tracking-by-detection, HOTA.
+\noindent\textbf{Từ khóa:} theo vết đa đối tượng, video drone, VisDrone, camera giao thông, phát hiện đối tượng nhỏ, tracking-by-detection, HOTA.
 
 \clearpage
 \begingroup\small\setstretch{1.0}\tableofcontents\endgroup
@@ -217,9 +217,9 @@ Phân tích dữ liệu VisDrone2019-MOT trong dự án cho thấy cạnh tươn
 
 Nhiều thuật toán MOT phổ biến được phát triển và so sánh trên dữ liệu người đi bộ từ camera mặt đất như MOT16/17 và MOT20 \cite{milan2016mot16,dendorfer2020mot20}. Những bộ dữ liệu này gồm các điều kiện camera khác nhau, nhưng chưa phản ánh đầy đủ góc nhìn trên cao và mật độ vật thể nhỏ của VisDrone. Vì vậy, cần đánh giá lại cả bộ phát hiện (\textit{detector}) và bộ theo vết (\textit{tracker}) trong cùng điều kiện, đồng thời phân biệt lỗi bỏ sót đối tượng với lỗi liên kết định danh.
 
-Báo cáo tập trung trả lời ba câu hỏi. Thứ nhất, với một giao thức thống nhất, tổ hợp detector và tracker nào cho chất lượng theo vết tốt nhất (Q1)? Thứ hai, khâu phát hiện hay khâu liên kết là yếu tố giới hạn chính của hệ thống (Q2)? Thứ ba, cấu hình nào tạo được đánh đổi phù hợp giữa chất lượng và tốc độ để phát triển ứng dụng thực tế (Q3)? Phạm vi đánh giá định lượng là phát hiện và theo vết trên dữ liệu VisDrone có sẵn. Trên nền tảng đó, nhóm hiện thực một ứng dụng giám sát giao thông nhận video, luồng RTSP hoặc camera USB, theo vết phương tiện, phát hiện và nhận dạng biển số, ước lượng tốc độ và lưu minh chứng; phát hiện vượt đèn đỏ chưa được hiện thực và được xếp vào hướng phát triển.
+Báo cáo tập trung trả lời ba câu hỏi. Thứ nhất, với một giao thức thống nhất, tổ hợp detector và tracker nào cho chất lượng theo vết tốt nhất (Q1)? Thứ hai, khâu phát hiện hay khâu liên kết là yếu tố giới hạn chính của hệ thống (Q2)? Thứ ba, cấu hình nào tạo được đánh đổi phù hợp giữa chất lượng và tốc độ để phát triển ứng dụng thực tế (Q3)? Phạm vi đánh giá định lượng chính là phát hiện và theo vết trên VisDrone; bên cạnh đó, nhóm đánh giá mức chuyển giao của các detector sang camera giao thông Việt Nam trên bộ dữ liệu tự xây dựng. Trên nền tảng đó, nhóm hiện thực một ứng dụng giám sát giao thông nhận video, luồng RTSP hoặc camera USB, theo vết phương tiện, phát hiện và nhận dạng biển số, ước lượng tốc độ và lưu minh chứng; phát hiện vượt đèn đỏ chưa được hiện thực và được xếp vào hướng phát triển.
 
-Đóng góp của nhóm là xây dựng quy trình tiền xử lý và đánh giá dùng chung, tổng hợp ma trận 15 tổ hợp và thực hiện thí nghiệm \textit{oracle}, tức thay đầu ra detector bằng nhãn chuẩn để khảo sát tracker khi phát hiện lý tưởng. Phân tích tách độ chính xác phát hiện DetA và độ chính xác liên kết AssA giúp giải thích kết quả thay vì chỉ xếp hạng theo một điểm tổng. Chương~\ref{chap:phuong-phap} trình bày phương pháp và dữ liệu; Chương~\ref{chap:thuc-nghiem} trình bày thực nghiệm, phân tích và giới hạn; Chương~\ref{chap:ung-dung} mô tả ứng dụng giám sát giao thông được xây dựng từ nền tảng detection--tracking. Phần kết luận tổng kết kết quả và nêu hướng phát triển.
+Đóng góp của nhóm là xây dựng quy trình tiền xử lý và đánh giá dùng chung, tổng hợp ma trận 15 tổ hợp và thực hiện thí nghiệm \textit{oracle}, tức thay đầu ra detector bằng nhãn chuẩn để khảo sát tracker khi phát hiện lý tưởng. Phân tích tách độ chính xác phát hiện DetA và độ chính xác liên kết AssA giúp giải thích kết quả thay vì chỉ xếp hạng theo một điểm tổng. Nhóm cũng xây dựng và công bố bộ dữ liệu 200 đoạn video camera giao thông có nhãn phát hiện và quỹ đạo đã rà soát, dùng để đánh giá chéo miền, và hiện thực ứng dụng giám sát giao thông từ các kết quả trên. Chương~\ref{chap:phuong-phap} trình bày phương pháp và dữ liệu; Chương~\ref{chap:thuc-nghiem} trình bày thực nghiệm, phân tích và giới hạn; Chương~\ref{chap:ung-dung} mô tả ứng dụng giám sát giao thông được xây dựng từ nền tảng detection--tracking. Phần kết luận tổng kết kết quả và nêu hướng phát triển.
 
 
 
@@ -454,6 +454,43 @@ Thí nghiệm chẩn đoán RF-DETR-M trong Bảng~\ref{tab:nguon-train} cho th�
   \nguon{Đánh giá bổ trợ trên tập con frame MOT (train 1.238 frame, test-dev 1.332 frame), không so sánh trực tiếp với Bảng~\ref{tab:det}. }
 \end{table}
 
+\subsection{Dữ liệu camera đường phố do nhóm xây dựng}
+\label{sec:du-lieu-camera}
+
+VisDrone chỉ chứa ảnh nhìn từ trên cao ở Trung Quốc, trong khi ứng dụng ở Chương~\ref{chap:ung-dung} chủ yếu chạy trên camera giao thông đặt thấp tại Việt Nam, nơi xe máy chiếm đa số. Để có dữ liệu đánh giá đúng miền này, nhóm xây dựng bộ \nolinkurl{clips-tests-annotations} và công bố trên Hugging Face (\nolinkurl{ntrThanh05/clips-tests-annotations}). Nguồn gồm 200 đoạn video ngắn do nhóm thu thập từ camera giao thông và hai video giám sát dài: \nolinkurl{ChoOMon_test2} quay tại một khu chợ và một bản ghi luồng RTSP từ camera đường phố. Các đoạn ngắn có độ phân giải 1920$\times$1080; bản ghi RTSP có độ phân giải 2688$\times$1520.
+
+Quy trình xây dựng gồm ba bước. Thứ nhất, mỗi video được lấy mẫu về khoảng 10 FPS bằng bước nhảy $\mathrm{round}(f_{\mathrm{gốc}}/10)$, tức giữ 1 trên 3 khung hình với video 30 FPS; mỗi đoạn ngắn còn 80 khung hình. Thứ hai, nhãn ban đầu được sinh tự động bằng YOLO26n tiền huấn luyện COCO kết hợp BoT-SORT (ảnh vào 1.280 pixel, ngưỡng score 0,25, ngưỡng NMS 0,45), giữ năm lớp bicycle, car, motorcycle, bus và truck. Mỗi chuỗi được lưu theo định dạng MOTChallenge (\texttt{img1/}, \texttt{gt/gt.txt}, \texttt{seqinfo.ini}) kèm nhãn phát hiện dạng YOLO cho từng khung hình. Thứ ba, nhóm rà soát thủ công cả hộp bao lẫn ID của 200 đoạn ngắn: thêm phương tiện bị bỏ sót, tách hộp gộp nhiều xe, sửa lớp và nối các đoạn quỹ đạo của cùng một xe. Bản rà soát được lưu riêng trong \texttt{reviewed-tracks/}; hai video dài chỉ có nhãn tự động.
+
+\begin{table}[!htbp]
+  \centering
+  \caption{Thống kê bộ dữ liệu camera đường phố trước và sau rà soát}
+  \label{tab:du-lieu-camera}
+  \small
+  \setlength{\tabcolsep}{3pt}
+  \begin{tabular*}{\textwidth}{@{\extracolsep{\fill}}lrrrrrrr@{}}
+    \toprule
+    \textbf{Nhãn} & \textbf{Box} & \textbf{Quỹ đạo} & \textbf{bicycle} & \textbf{car} & \textbf{motorcycle} & \textbf{bus} & \textbf{truck}\\
+    \midrule
+    Tự động, 200 đoạn ngắn  & 123.643 & 5.494 & 213   & 65.455 & 47.208 & 1.040 & 9.727\\
+    Đã rà soát, 200 đoạn ngắn & 153.817 & 3.447 & 1.193 & 72.788 & 75.683 & 3.006 & 1.147\\
+    \midrule
+    Tự động, cả 202 chuỗi   & 132.731 & 5.741 & 427   & 69.527 & 50.839 & 1.815 & 10.123\\
+    \bottomrule
+  \end{tabular*}
+  \nguon{200 đoạn ngắn có 16.000 khung hình; cả 202 chuỗi có 18.472 khung hình (thêm 973 khung hình của \nolinkurl{ChoOMon_test2} và 1.499 khung hình của bản ghi RTSP). Số box theo lớp.}
+\end{table}
+
+Bảng~\ref{tab:du-lieu-camera} cho thấy bước rà soát thay đổi đáng kể bộ nhãn. Số hộp tăng 24\%, chủ yếu ở xe máy (từ 47.208 lên 75.683 hộp), vì mô hình tự động thường bỏ sót xe máy nhỏ, bị che hoặc đi sát nhau. Số quỹ đạo giảm từ 5.494 xuống 3.447 do các đoạn bị đứt của cùng một xe được nối lại. Phần lớn hộp truck được chuyển sang lớp khác (từ 9.727 còn 1.147), cho thấy mô hình COCO hay gọi nhầm xe bán tải và xe khách nhỏ là truck. Hình~\ref{fig:du-lieu-camera} minh họa trên cùng một khung hình: nhãn tự động bỏ sót nhiều xe máy và gộp hai ô tô đỗ sát nhau thành một hộp, còn bản rà soát tách đúng từng phương tiện. Vì nhãn được rà soát từ đầu ra của một mô hình COCO, cách vẽ hộp và chia lớp vẫn có thể nghiêng về các mô hình COCO; điểm này được xét khi diễn giải kết quả ở mục~\ref{sec:camera-duong-pho}.
+
+\begin{figure}[!htbp]
+  \centering
+  \Hinh{figures/clips_auto_vs_reviewed.jpg}{\linewidth}
+  \caption{Cùng một khung hình (\nolinkurl{clip_139}, khung 69) với nhãn tự động YOLO26n (trái, 6 hộp) và nhãn đã rà soát (phải, 16 hộp). Màu theo lớp: xanh lục là car, xanh dương là motorcycle; số trước tên lớp là ID quỹ đạo.}
+  \label{fig:du-lieu-camera}
+\end{figure}
+
+Trước khi dùng, nhóm kiểm tra toàn bộ nhãn bằng một script độc lập. Cả 202 chuỗi có số ảnh bằng số tệp nhãn YOLO, số hộp mỗi khung hình trong nhãn YOLO khớp với \texttt{gt.txt}, mọi tọa độ nằm trong ảnh, và số khung hình, số hộp khớp với tệp thống kê đi kèm. Kiểm tra phát hiện ba lỗi nhỏ: 4 hộp mang ID $-1$ trong nhãn tự động của \nolinkurl{ChoOMon_test2}, một ID xuất hiện hai lần trong cùng khung hình của bản rà soát (\nolinkurl{clip_032}, khung 44) và 5 khung hình không có nhãn. Khi đánh giá tracking, hộp có ID âm bị loại và với ID trùng chỉ giữ hộp đầu tiên; đánh giá phát hiện vẫn dùng mọi hộp. Bộ dữ liệu được dùng cho hai mục đích: 200 đoạn đã rà soát là tập đánh giá chéo miền ở mục~\ref{sec:camera-duong-pho}, còn video \nolinkurl{ChoOMon_test2} dùng để minh họa ứng dụng ở mục~\ref{sec:app-cho-o-mon}. Bộ dữ liệu không được dùng để huấn luyện hay chọn tham số.
+
 % ------------------------------------------------------------------
 \chapter{Thực nghiệm và đánh giá}
 \label{chap:thuc-nghiem}
@@ -487,7 +524,7 @@ Phép đo tốc độ được thực hiện riêng trên một NVIDIA L4, batch
 \end{table}
 
 \subsection{Kịch bản thực nghiệm}
-Thực nghiệm gồm bốn giai đoạn. E0 đánh giá chất lượng phát hiện của ba detector trên cùng cache và bộ nhãn MOT. E1 chạy ma trận 15 tổ hợp với tham số mặc định trong Bảng~\ref{tab:tracker-param}. E2 dò ngưỡng cao $\tau\in\{0{,}3;0{,}4;\ldots;0{,}8\}$ cho từng cặp detector--tracker trên MOT val, chọn HOTA cao nhất và dùng cấu hình đó để lập bảng chính trên MOT test-dev. E3 thay detection bằng nhãn chuẩn và chạy năm tracker để phân tích khoảng cách oracle. Checkpoint được chọn trên DET val, ngưỡng tracker được chọn trên MOT val; test-dev dùng để báo cáo, không làm tiêu chí chọn tham số.
+Thực nghiệm gồm bốn giai đoạn. E0 đánh giá chất lượng phát hiện của ba detector trên cùng cache và bộ nhãn MOT. E1 chạy ma trận 15 tổ hợp với tham số mặc định trong Bảng~\ref{tab:tracker-param}. E2 dò ngưỡng cao $\tau\in\{0{,}3;0{,}4;\ldots;0{,}8\}$ cho từng cặp detector--tracker trên MOT val, chọn HOTA cao nhất và dùng cấu hình đó để lập bảng chính trên MOT test-dev. E3 thay detection bằng nhãn chuẩn và chạy năm tracker để phân tích khoảng cách oracle. Checkpoint được chọn trên DET val, ngưỡng tracker được chọn trên MOT val; test-dev dùng để báo cáo, không làm tiêu chí chọn tham số. Hai thí nghiệm bổ sung đánh giá tác dụng của tinh chỉnh: E4 so sánh trọng số COCO gốc với trọng số tinh chỉnh của cả ba detector trên DET test-dev theo sáu lớp chung, và E5 chạy cùng sáu cấu hình với ByteTrack trên bộ dữ liệu camera đường phố ở mục~\ref{sec:du-lieu-camera} để đo mức chuyển giao sang góc nhìn khác. E5 chạy trên một RTX 3060 dùng chung với tác vụ khác, nên FPS ở thí nghiệm này chỉ dùng để so sánh tương đối.
 
 Với ByteTrack và BoT-SORT, cấu hình giữ ngưỡng thấp 0,1 và điều chỉnh ngưỡng tạo track mới cùng ngưỡng cao theo $\tau_{\mathrm{new}}=\max(\tau,\min(\tau+0{,}1,0{,}95))$. Do đó việc dò $\tau$ thay đổi cả điều kiện khởi tạo track, không chỉ lọc đầu vào. Kết quả mặc định và khảo sát ngưỡng mở rộng được trình bày riêng; ma trận chính thống nhất sử dụng ngưỡng chọn từ lưới 0,3--0,8 trên tập val.
 
@@ -652,7 +689,7 @@ Bảng~\ref{tab:coco-vs-ft-det} và Hình~\ref{fig:coco-vs-ft-det} cho thấy ti
 \subsection{Đánh giá chéo miền trên video camera đường phố}
 \label{sec:camera-duong-pho}
 
-Ứng dụng ở Chương~\ref{chap:ung-dung} chủ yếu chạy trên camera đường phố đặt thấp, khác hẳn góc nhìn từ trên cao của VisDrone. Để kiểm tra mức chuyển giao, nhóm dùng bộ dữ liệu \nolinkurl{clips-tests-annotations} tự xây dựng gồm 200 đoạn video camera giao thông 1920$\times$1080, mỗi đoạn 80 khung hình lấy mẫu ở khoảng 10 FPS. Nhãn ban đầu được sinh tự động bằng YOLO26n và BoT-SORT, sau đó được rà soát thủ công thành 153.817 hộp bao và 3.447 quỹ đạo thuộc năm lớp bicycle, car, motorcycle, bus và truck. Cả sáu cấu hình được chạy với cùng ByteTrack và cùng mã đánh giá (pycocotools cho phát hiện, TrackEval cho tracking, trung bình năm lớp); lớp VisDrone được quy đổi bicycle$\to$bicycle, car và van$\to$car, motor$\to$motorcycle, bus$\to$bus, truck$\to$truck.
+Ứng dụng ở Chương~\ref{chap:ung-dung} chủ yếu chạy trên camera đường phố đặt thấp, khác hẳn góc nhìn từ trên cao của VisDrone. Để kiểm tra mức chuyển giao, nhóm đánh giá trên 200 đoạn video đã rà soát của bộ dữ liệu camera đường phố ở mục~\ref{sec:du-lieu-camera} (16.000 khung hình, 153.817 hộp, 3.447 quỹ đạo, năm lớp). Cả sáu cấu hình được chạy với cùng ByteTrack và cùng mã đánh giá \nolinkurl{src/evaluation/clips_bench.py} (pycocotools cho phát hiện, TrackEval cho tracking, trung bình năm lớp). Lớp VisDrone được quy đổi bicycle$\to$bicycle, car và van$\to$car, motor$\to$motorcycle, bus$\to$bus, truck$\to$truck; pedestrian, people và hai lớp xe ba bánh bị bỏ. Với trọng số COCO gốc, các lớp COCO cùng tên được giữ nguyên.
 
 \begin{table}[!htbp]
   \centering
@@ -685,7 +722,7 @@ Bảng~\ref{tab:coco-vs-ft-det} và Hình~\ref{fig:coco-vs-ft-det} cho thấy ti
 
 Kết quả ở Bảng~\ref{tab:camera-duong-pho} ngược với VisDrone: trên camera đường phố, trọng số tinh chỉnh kém hơn bản COCO gốc ở cả ba detector. YOLO11m giảm từ mAP50 45,96 xuống 12,99 và HOTA từ 44,80 xuống 10,89; Faster R-CNN giảm từ 56,78 xuống 23,76. RF-DETR-M giữ được tốt nhất nhưng vẫn mất khoảng 10 điểm mAP50. Quan sát định tính cho thấy YOLO11m tinh chỉnh gần như không phát hiện được xe lớn ở gần camera, vì dữ liệu huấn luyện VisDrone chủ yếu chứa phương tiện nhỏ nhìn từ trên cao. Như vậy tinh chỉnh giúp mô hình thích nghi với miền drone nhưng làm giảm khả năng tổng quát sang góc nhìn khác; đây là lý do ứng dụng dùng YOLO11n COCO làm mặc định cho camera đường phố và chỉ dùng YOLO11m tinh chỉnh cho video drone.
 
-Hai điểm cần lưu ý khi đọc bảng này. Thứ nhất, nhãn chuẩn được rà soát từ đầu ra của YOLO26n, một mô hình huấn luyện trên COCO, nên cách vẽ hộp và chia lớp phần nào nghiêng về các mô hình COCO. Thứ hai, MOTA trung bình năm lớp bị âm ở mọi cấu hình, chủ yếu do lớp truck: bản rà soát đã chuyển phần lớn hộp truck sang lớp khác (từ 9.727 còn 1.147 hộp), trong khi mô hình COCO vẫn gọi các xe này là truck, nên số dương tính giả rất lớn so với số nhãn của lớp. Vì vậy bảng dùng HOTA và IDF1; với riêng lớp car, các mô hình COCO đạt HOTA 73--77 và IDF1 82--86.
+Hai điểm cần lưu ý khi đọc bảng này. Thứ nhất, như đã nêu ở mục~\ref{sec:du-lieu-camera}, nhãn chuẩn được rà soát từ đầu ra của YOLO26n nên phần nào nghiêng về các mô hình COCO. Thứ hai, MOTA trung bình năm lớp bị âm ở mọi cấu hình, chủ yếu do lớp truck: bản rà soát đã chuyển phần lớn hộp truck sang lớp khác (Bảng~\ref{tab:du-lieu-camera}), trong khi mô hình COCO vẫn gọi các xe này là truck, nên số dương tính giả rất lớn so với số nhãn của lớp. Vì vậy bảng dùng HOTA và IDF1; với riêng lớp car, các mô hình COCO đạt HOTA 73--77 và IDF1 82--86.
 
 \subsection{Tracking với tham số mặc định}
 Kết quả mặc định được giữ ở Bảng~\ref{tab:mac-dinh}, Phụ lục~\ref{app:mac-dinh}. Trên val, Faster R-CNN kết hợp BoT-SORT đạt HOTA 45,06 nhưng MOTA là $-2{,}86$, cho thấy lượng lỗi phát hiện có thể lớn dù một phần quỹ đạo vẫn được liên kết đúng. Với YOLO11m và RF-DETR-M, cùng BoT-SORT mặc định đạt HOTA lần lượt 48,43 và 47,71. Sự khác nhau giữa thang score của detector khiến một ngưỡng chung không đại diện cho điểm làm việc tốt nhất của từng tổ hợp. Đáng chú ý, trên test-dev cấu hình mặc định của YOLO11m lại nhỉnh hơn cấu hình đã dò trên val, với BoT-SORT đạt 52,53 so với 51,67 và ByteTrack đạt 47,68 so với 47,09. Nguyên nhân có thể là khác biệt phân bố giữa val và test-dev, chẳng hạn tỉ lệ đối tượng nhỏ 19,2\% so với 47,8\%, khiến ngưỡng tối ưu trên val không chuyển nguyên vẹn sang test-dev; báo cáo vẫn giữ cấu hình chọn trên val để không dùng test-dev làm tiêu chí chọn.
@@ -1013,7 +1050,7 @@ Một phiên dùng bốn luồng: luồng giải mã khung hình, luồng phiên
 \section{Phát hiện và theo vết phương tiện}
 \label{sec:app-theo-vet}
 
-Danh mục mô hình trong \texttt{models.json} khai báo hai detector phương tiện ở định dạng ONNX với ảnh vào 640 pixel. YOLO11n tiền huấn luyện trên COCO là mặc định cho camera đường phố, với các lớp bicycle, car, motorcycle, bus và truck được chọn sẵn; YOLO11m tinh chỉnh trên VisDrone ở Chương~\ref{chap:thuc-nghiem} được dùng cho video drone. RF-DETR-M và Faster R-CNN chưa được chuyển sang ONNX nên không có trong ứng dụng. NMS được thực hiện không phân biệt lớp với ngưỡng IoU 0,6, nhờ đó một phương tiện vừa được chấm điểm là car vừa là truck chỉ còn một hộp, và các lớp không được chọn bị loại trước NMS.
+Danh mục mô hình trong \texttt{models.json} khai báo hai detector phương tiện ở định dạng ONNX với ảnh vào 640 pixel. YOLO11n tiền huấn luyện trên COCO là mặc định cho camera đường phố, với các lớp bicycle, car, motorcycle, bus và truck được chọn sẵn; YOLO11m tinh chỉnh trên VisDrone ở Chương~\ref{chap:thuc-nghiem} được dùng cho video drone. Lựa chọn này dựa trên đánh giá chéo miền ở mục~\ref{sec:camera-duong-pho}, nơi trọng số tinh chỉnh VisDrone kém hẳn trọng số COCO trên camera đặt thấp. RF-DETR-M và Faster R-CNN chưa được chuyển sang ONNX nên không có trong ứng dụng. NMS được thực hiện không phân biệt lớp với ngưỡng IoU 0,6, nhờ đó một phương tiện vừa được chấm điểm là car vừa là truck chỉ còn một hộp, và các lớp không được chọn bị loại trước NMS.
 
 Năm tracker SORT, DeepSORT, ByteTrack, OC-SORT và BoT-SORT được hiện thực lại trong \texttt{engine/trackers/}, với tham số mặc định trong tệp YAML trùng với Bảng~\ref{tab:tracker-param}. DeepSORT và BoT-SORT dùng chung trọng số Re-ID OSNet-x0.25 huấn luyện trên MSMT17, còn GMC của BoT-SORT dùng luồng quang học thưa và ước lượng phép biến đổi đồng dạng bằng RANSAC. Theo đánh đổi ở mục~\ref{sec:toc-do}, ByteTrack là tracker mặc định. Ngưỡng score phương tiện mặc định được đặt thấp ở 0,1 để ByteTrack, BoT-SORT và OC-SORT có thể tận dụng hộp score thấp khi xe bị che, trong khi quỹ đạo mới vẫn phải vượt ngưỡng tạo track 0,35.
 
@@ -1139,7 +1176,7 @@ Về mô hình, hướng tiếp theo là thử tăng độ phân giải hoặc s
 \section*{Hướng phát triển của ứng dụng}
 \addcontentsline{toc}{section}{Hướng phát triển của ứng dụng}
 \label{sec:huong-phat-trien}
-Ứng dụng ở Chương~\ref{chap:ung-dung} đã ghép được theo vết, đọc biển số, ước lượng tốc độ và lưu minh chứng thành một luồng xử lý hoàn chỉnh, nhưng mới được kiểm thử ở mức hành vi. Bước tiếp theo trước hết là đánh giá định lượng, gồm đo FPS và độ trễ toàn luồng có cả giải mã, hiển thị và ghi dữ liệu trên phần cứng công bố, đo AP của detector biển số cùng độ đúng toàn chuỗi của OCR trên ảnh giao thông Việt Nam có nhãn, và đối chiếu tốc độ ước lượng với xe chạy ở tốc độ đã biết. Song song, nhóm dự kiến bổ sung lớp xe máy cho video drone và mô-đun phát hiện vượt đèn đỏ.
+Ứng dụng ở Chương~\ref{chap:ung-dung} đã ghép được theo vết, đọc biển số, ước lượng tốc độ và lưu minh chứng thành một luồng xử lý hoàn chỉnh, nhưng mới được kiểm thử ở mức hành vi và qua một lần chạy minh họa. Bước tiếp theo trước hết là đánh giá định lượng, gồm đo FPS và độ trễ toàn luồng có cả giải mã, hiển thị và ghi dữ liệu trên phần cứng công bố, đo AP của detector biển số cùng độ đúng toàn chuỗi của OCR trên ảnh giao thông Việt Nam có nhãn, và đối chiếu tốc độ ước lượng với xe chạy ở tốc độ đã biết. Song song, nhóm dự kiến bổ sung lớp xe máy cho video drone, dùng biển số để nối các đoạn quỹ đạo của cùng một xe bị đổi ID, và mô-đun phát hiện vượt đèn đỏ.
 
 \subsection*{Phát hiện sự kiện vượt đèn đỏ}
 Ứng dụng hiện chưa có mã nguồn cho chức năng phát hiện vượt đèn đỏ. Khi bổ sung, với mỗi camera cần cấu hình vùng quan sát, vạch dừng, hướng di chuyển và đèn điều khiển hướng đó. Một sự kiện ứng viên xảy ra khi điểm đại diện của xe, chẳng hạn tâm cạnh đáy hộp, chuyển từ phía trước sang phía sau vạch theo hướng quy định, trong khoảng đèn đỏ đã xác nhận và đồng bộ thời gian. Trạng thái quỹ đạo trước/sau vạch phải được theo dõi qua nhiều frame để hạn chế cảnh báo do rung hộp. Xe đã qua vạch trước khi đèn đỏ, xe dừng sát vạch hoặc đèn chưa xác định phải được xử lý thành trường hợp riêng, tránh chỉ suy luận từ một ảnh.
@@ -1147,7 +1184,7 @@ Về mô hình, hướng tiếp theo là thử tăng độ phân giải hoặc s
 Mỗi lượt vượt chỉ tạo một sự kiện, có cơ chế kiểm tra trùng khi track bị đổi ID; lưu cả đoạn trước và sau thời điểm qua vạch để đối chiếu. Nếu dùng drone di chuyển, vạch dừng và vùng đèn phải được đăng ký lại theo cảnh hoặc quy về hệ tọa độ ổn định. GMC trong tracker chỉ hỗ trợ ghép quỹ đạo, không tự bảo đảm vạch dừng đứng yên trong ảnh. Cơ chế chọn vùng bằng cách nhấp điểm trên khung hình của hộp thoại hiệu chỉnh tốc độ có thể được tái sử dụng để khai báo vạch dừng và vùng đèn. Giai đoạn tích hợp đầu nên kiểm chứng trên camera cố định hoặc cảnh drone đã ổn định trước khi mở rộng sang camera di động.
 
 \subsection*{Dữ liệu cho các chức năng nghiệp vụ}
-VisDrone không cung cấp nhãn biển số, ký tự hoặc trạng thái đèn, nên các mô-đun biển số và tốc độ của ứng dụng hiện chưa thể được đánh giá trên cùng bộ dữ liệu với Chương~\ref{chap:thuc-nghiem}. Nhóm cần bổ sung dữ liệu giao thông có nhãn phương tiện, vùng biển số, chuỗi ký tự, pha đèn và thời điểm sự kiện. Cần giữ các video cùng camera hoặc cùng bối cảnh thu gần nhau trong một split để hạn chế rò rỉ. Video nhìn từ độ cao lớn có thể không đủ độ phân giải để đọc biển số; khi đó cần nguồn camera có góc nhìn và cự ly phù hợp, thay vì kỳ vọng tracker khôi phục thông tin không có trong ảnh.
+Bộ dữ liệu camera đường phố ở mục~\ref{sec:du-lieu-camera} đã có nhãn phương tiện và quỹ đạo cho bối cảnh Việt Nam, nhưng cũng như VisDrone, chưa có nhãn biển số, chuỗi ký tự, pha đèn hay tốc độ thực, nên các mô-đun biển số và tốc độ của ứng dụng chưa được đánh giá định lượng. Bước tiếp theo là gán thêm vùng biển số và chuỗi ký tự cho các đoạn video đủ độ phân giải, ghi tốc độ thực của một số xe đối chứng, và thu thêm video có đèn tín hiệu với pha đèn và thời điểm sự kiện; nhãn quỹ đạo hiện có cũng có thể dùng để tinh chỉnh detector cho camera đặt thấp. Cần giữ các video cùng camera hoặc cùng bối cảnh thu gần nhau trong một split để hạn chế rò rỉ. Video nhìn từ độ cao lớn có thể không đủ độ phân giải để đọc biển số; khi đó cần nguồn camera có góc nhìn và cự ly phù hợp, thay vì kỳ vọng tracker khôi phục thông tin không có trong ảnh.
 
 
 % ========================= TÀI LIỆU THAM KHẢO ======================
@@ -1328,8 +1365,6 @@ Hình~\ref{fig:det-cung-frame} so sánh nhãn chuẩn (GT) với kết quả ph�
 
 Đây là kịch bản đại lộ đô thị nhiều làn với mật độ giao thông cực cao (từ 75 đến hơn 100 đối tượng hoạt động đồng thời), gồm luồng ô tô di chuyển tốc độ cao, xe buýt, xe tải, cùng dòng người đi bộ di chuyển cắt ngang trên cầu vượt bộ hành. Toàn bộ 15 mô hình đều được áp dụng bộ tham số và ngưỡng tin cậy tối ưu $\tau$ đã dò trên tập xác thực val (Bảng~\ref{tab:ma-tran}), đồng thời vẽ vệt quỹ đạo chuyển động lịch sử 30 khung hình gần nhất để quan sát tính liên tục của định danh.
 
-Nhằm đảm bảo tính trực quan, độ nét cao và khả năng so sánh đối chiếu rõ ràng nhất, toàn bộ 15 tổ hợp được tách bạch và chuẩn hóa thành 5 nhóm hình tương ứng với 5 thuật toán tracking. Trên mỗi hình, kết quả của ba mô hình phát hiện (YOLO11m, Faster R-CNN, RF-DETR-M) được đặt song song với kích thước đồng nhất tuyệt đối (chiếm $0{,}32$ độ rộng dòng mỗi ảnh), giúp người đọc dễ dàng nhận diện và phân tích ảnh hưởng trực tiếp của chất lượng phát hiện lên từng thuật toán theo vết mà không bị thu nhỏ hay lệch kích thước.
-
 \subsection{So sánh ba detector với thuật toán SORT}
 \label{sec:app-sort}
 Hình~\ref{fig:app-sort} thể hiện kết quả của SORT khi kết hợp lần lượt với ba detector. Với YOLO11m ở $\tau=0{,}5$, khung hình ghi nhận 90 track; các phương tiện trên mặt đường được bám nhanh nhưng vệt quỹ đạo có chỗ ngắt quãng khi hai xe chạy song song. Faster R-CNN ở $\tau=0{,}6$ cho 95 track, bao quát thêm một số người đi bộ trên cầu, song hộp bao dao động nhẹ giữa các frame kế tiếp. RF-DETR-M ở $\tau=0{,}4$ cho 86 track với quỹ đạo xe chạy thẳng bám theo làn, nhưng vẫn có trường hợp mất dấu khi xe bị che khuất tạm thời.
@@ -1395,16 +1430,7 @@ Hình~\ref{fig:app-botsort} minh họa kết quả của BoT-SORT với bù chuy
   \label{fig:app-botsort}
 \end{figure}
 
-\section{Tổng kết và đánh giá đối chiếu chuyên sâu giữa 15 tổ hợp}
-\label{sec:app-danh-gia}
-
-Các nhận xét dưới đây dựa trên một khung hình duy nhất (Hình~\ref{fig:app-sort}--\ref{fig:app-botsort}) nên chỉ mô tả những gì quan sát được trong khung hình đó; kết luận định lượng vẫn dựa vào Bảng~\ref{tab:det} và Bảng~\ref{tab:ma-tran}.
-
-Về mô hình phát hiện, YOLO11m cho cân bằng thuận lợi giữa tốc độ, khoảng 8,5 ms mỗi frame trên L4 tương ứng 118,3 FPS ở Bảng~\ref{tab:detector}, và chất lượng hộp ở phương tiện cỡ vừa và lớn; vệt quỹ đạo trong khung hình bám theo làn xe khá rõ. Faster R-CNN cho nhiều track nhất trên khung hình này, bao gồm cả nhóm người đi bộ trên cầu vượt, nhưng điều đó không đồng nghĩa với ưu thế ở vật thể nhỏ, vì AP\textsubscript{S} trên test-dev của Faster R-CNN là 8,02, thấp nhất trong ba detector dù chênh lệch nhỏ. Mô hình này cũng cần ngưỡng cao $\tau=0{,}8$ để loại bớt các dự đoán score thấp. Với RF-DETR-M, trong khung hình này các hộp bao quanh xe đỗ sát nhau được tách riêng và ít thấy hộp dính nhau; tuy nhiên một frame không đủ để khẳng định độ khít hộp tốt hơn các detector khác, và AP\textsubscript{L} 47,65 ở Bảng~\ref{tab:det} là chỉ báo định lượng phù hợp hơn.
-
-Về tracker, SORT có phần liên kết rất nhanh, khoảng 700 FPS, nhưng chỉ dựa vào Kalman tuyến tính và IoU nên dễ phân mảnh quỹ đạo khi phương tiện giao cắt. DeepSORT bổ sung Re-ID với tiềm năng giữ danh tính lâu hơn, song đặc trưng tiền huấn luyện trên MSMT17 có thể kém phân biệt với crop phương tiện nhìn từ trên cao, phù hợp với số track mới tăng ở YOLO11m. ByteTrack tận dụng hộp score thấp ở tầng ghép thứ hai, nhờ đó một số phương tiện bị che một phần dưới gầm cầu vẫn được nối vết trong khung hình. OC-SORT đưa hướng chuyển động quan sát vào chi phí ghép, giúp vệt quỹ đạo ổn định hơn ở các pha chuyển làn. BoT-SORT kết hợp GMC, ghép hai tầng và Re-ID; trong 30 frame lịch sử được vẽ, vệt quỹ đạo của BoT-SORT liền mạch nhất, nhưng điều này không có nghĩa là thuật toán không bao giờ đổi định danh, vì trên toàn test-dev BoT-SORT vẫn có từ 498 đến 978 lần IDSW tùy detector (Bảng~\ref{tab:ma-tran}).
-
-\chapter{Cấu trúc hệ thống và quy trình thực nghiệm}
+\chapter{Cấu trúc mã nguồn}
 \label{app:ma-nguon}
 Mã nguồn và hướng dẫn chạy đầy đủ nằm tại \url{https://github.com/ntrThanh/uav-tracking}.
 
@@ -1449,6 +1475,7 @@ Cây thư mục trong Bảng~\ref{tab:cay-thu-muc} trình bày các thành phầ
     \texttt{|\ \ |-- vehicle/, plate/} & Phát hiện phương tiện và biển số\\
     \texttt{|\ \ |-- ocr/} & OCR PP-OCRv5, sửa định dạng và đồng thuận biển số\\
     \texttt{|\ \ |-- speed/} & Hiệu chỉnh homography và ước lượng tốc độ\\
+    \texttt{|\ \ |-- heatmap.py} & Bản đồ nhiệt mật độ, lưu lượng và vùng dừng\\
     \texttt{|\ \ |-- pipeline/} & Ghép các mô-đun theo từng khung hình\\
     \texttt{|\ \ |-- ui/} & Giao diện Tkinter\\
     \texttt{|\ \ `-- models/} & Trọng số ONNX và mô hình OCR\\
@@ -1457,25 +1484,6 @@ Cây thư mục trong Bảng~\ref{tab:cay-thu-muc} trình bày các thành phầ
     \bottomrule
   \end{tabularx}
 \end{table}
-
-\section{Các thành phần chức năng}
-Hệ thống được tổ chức theo các khối tiền xử lý dữ liệu, phát hiện đối tượng, theo vết và đánh giá. Mỗi khối có đầu vào và đầu ra thống nhất, cho phép thay đổi detector hoặc tracker mà vẫn giữ nguyên giao thức so sánh.
-
-Khối tiền xử lý chuẩn hóa mã lớp và tọa độ hộp bao, loại hộp không hợp lệ, tách vùng bỏ qua và kiểm tra sự trùng lặp giữa tập huấn luyện với tập đánh giá. Khối phát hiện sử dụng một trong ba mô hình YOLO11m, Faster R-CNN hoặc RF-DETR-M; đầu ra gồm hộp bao trên ảnh gốc, điểm tin cậy và lớp đối tượng. Các phát hiện được lưu lại để năm tracker của cùng detector sử dụng chung đầu vào.
-
-Khối theo vết xử lý tuần tự từng khung hình, dự đoán chuyển động, liên kết phát hiện với quỹ đạo và cập nhật định danh. Re-ID và bù chuyển động camera được sử dụng tùy theo thuật toán. Trạng thái quỹ đạo được khởi tạo lại khi chuyển sang chuỗi mới; khung hình không có phát hiện vẫn được xử lý để cập nhật thời gian mất dấu. Khối đánh giá tổng hợp chất lượng phát hiện, chất lượng theo vết và thời gian xử lý theo các quy ước đã nêu trong phần thực nghiệm.
-
-\section{Trình tự thực hiện}
-Trước hết, chuẩn bị các tập train, val và test-dev, kiểm tra nhãn và loại ảnh huấn luyện trùng nguồn video với tập đánh giá. Ba detector được tinh chỉnh trên DET train; checkpoint được lựa chọn bằng DET val. Sau đó, thực hiện suy luận trên các chuỗi MOT và chuẩn hóa đầu ra về hệ tọa độ ảnh gốc.
-
-Với từng detector, chạy năm tracker trên MOT val và khảo sát ngưỡng tin cậy trong lưới 0,3--0,8. Chọn ngưỡng theo HOTA trên val cho từng tổ hợp, cố định cấu hình rồi đánh giá trên MOT test-dev. Các kết quả với tham số mặc định và khảo sát ngưỡng mở rộng được tổng hợp riêng để tránh nhầm lẫn với ma trận chính.
-
-Thí nghiệm oracle thay đầu vào phát hiện bằng hộp nhãn chuẩn và điểm tin cậy bằng 1, nhưng không cung cấp định danh chuẩn cho tracker. Cách thiết lập này khảo sát khả năng liên kết khi đầu vào phát hiện chính xác hơn. Cuối cùng, đo tốc độ trên cùng phần cứng và tập khung hình, có bước khởi động và các lượt đo lặp; phân biệt thời gian xử lý mô hình với thời gian đọc, giải mã và hiển thị video.
-
-\section{Điều kiện bảo đảm tính nhất quán}
-Khi lặp lại thực nghiệm, cần giữ nguyên phân chia dữ liệu, trọng số mô hình, kích thước ảnh đầu vào, quy tắc lọc vùng bỏ qua và tập lớp đánh giá. Các tham số ngưỡng phát hiện, khởi tạo quỹ đạo, thời gian mất dấu và cấu hình Re-ID/GMC phải tương ứng với từng tổ hợp. Ngưỡng hiển thị ảnh minh họa được phân biệt với ngưỡng dùng khi đánh giá định lượng.
-
-Các lượt đo tốc độ sử dụng cùng thiết bị, độ chính xác số học, kích thước batch và tập khung hình; tránh chạy đồng thời các tác vụ tranh chấp GPU. Kết quả cần ghi kèm điều kiện đo để phân biệt tốc độ xử lý các thành phần với thông lượng của ứng dụng hoàn chỉnh. Việc lựa chọn cấu hình dựa trên tập val; tập test-dev dùng để báo cáo kết quả sau khi cấu hình đã được cố định.
 
 \chapter{Giao diện ứng dụng giám sát giao thông}
 \label{app:giao-dien}
