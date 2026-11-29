@@ -543,7 +543,7 @@ Hộp có hơn 50\% diện tích nằm trong hợp các vùng ignored bị loạ
 
 Bảng~\ref{tab:det} cho thấy mAP50-95 trên MOT test-dev nằm trong khoảng 22,45--23,17, chênh nhiều nhất 0,72 điểm. Faster R-CNN dẫn đầu trên val (24,15), còn YOLO11m dẫn đầu trên test-dev (23,17). Các kết quả gần nhau về giá trị tổng hợp, nhưng chưa có kiểm định để khẳng định tương đương thống kê. AP nhỏ chỉ đạt 8,02--8,35, thấp rõ rệt so với AP lớn 39,72--47,65. Bảng~\ref{tab:det-lop} còn cho thấy thế mạnh theo lớp khác nhau: YOLO11m đạt AP bus 44,82, Faster R-CNN đạt AP van 31,48, còn RF-DETR-M đạt AP truck 42,52. Vì vậy không có detector dẫn đầu mọi lớp. Diễn biến hội tụ hàm mất mát và độ chính xác mAP trên tập DET val của cả ba mô hình được trình bày trong Hình~\ref{fig:train-curve}.
 
-Thí nghiệm bổ trợ YOLO11m trên 1.610 ảnh DET test-dev cho thấy tinh chỉnh có ích: mAP tăng từ 8,61 lên 26,05. Phép thử này gộp nhãn thành sáu lớp chung với COCO, dùng ngưỡng suy luận 0,001 và tối đa 1.000 detection khi đánh giá. Do khác tập ảnh, số lớp và giao thức, hai số này được nêu riêng, không đưa vào bảng so sánh mười lớp trên MOT test-dev.
+Tác động của bước tinh chỉnh so với trọng số COCO gốc được đánh giá riêng ở mục~\ref{sec:coco-vs-tinh-chinh}, cả trên VisDrone lẫn trên video camera đường phố, vì phép so sánh này cần quy đổi nhãn về các lớp chung và không dùng chung giao thức mười lớp của Bảng~\ref{tab:det}.
 
 \begin{table}[!htbp]
   \centering
@@ -612,6 +612,80 @@ Thí nghiệm bổ trợ YOLO11m trên 1.610 ảnh DET test-dev cho thấy tinh 
   \caption{Đường cong huấn luyện và đánh giá trên tập DET val của ba mô hình phát hiện. Tất cả đồ thị được chuẩn hóa định dạng đồng nhất với cấu trúc 1$\times$2 (bên trái: hàm mất mát; bên phải: độ chính xác mAP50 và mAP50-95 kèm đường gióng đánh dấu checkpoint tối ưu được lựa chọn cho các thực nghiệm tracking).}
   \label{fig:train-curve}
 \end{figure}
+
+\subsection{Trọng số COCO gốc và trọng số tinh chỉnh}
+\label{sec:coco-vs-tinh-chinh}
+
+Để biết bước tinh chỉnh trên VisDrone mang lại bao nhiêu, nhóm so sánh mỗi detector ở hai trạng thái: trọng số tiền huấn luyện COCO gốc và checkpoint đã tinh chỉnh. Vì đầu ra COCO và VisDrone khác nhau, cả nhãn chuẩn lẫn dự đoán được quy về sáu lớp chung là person (pedestrian và people), bicycle, car (car và van), truck, bus và motorcycle (motor). Hai lớp tricycle và awning-tricycle cùng vùng ignored được đưa vào vùng bỏ qua (\textit{crowd}), để dự đoán rơi vào các vùng này không bị tính là dương tính giả. Phép đánh giá dùng 1.610 ảnh DET test-dev, ngưỡng score 0,001, tối đa 1.000 phát hiện mỗi ảnh và cùng một bộ đánh giá pycocotools cho cả sáu cấu hình (notebook \nolinkurl{08-compare-3det-pretrain-finetune-map-kaggle.ipynb}). Do khác số lớp và cách xử lý vùng bỏ qua, các số này không so trực tiếp được với Bảng~\ref{tab:det}.
+
+\begin{table}[!htbp]
+  \centering
+  \caption{Trọng số COCO gốc so với trọng số tinh chỉnh trên VisDrone2019-DET test-dev, sáu lớp chung (\%)}
+  \label{tab:coco-vs-ft-det}
+  \small
+  \begin{tabularx}{\textwidth}{@{}llCCCCC@{}}
+    \toprule
+    \textbf{Detector} & \textbf{Trọng số} & \textbf{mAP50-95}$\uparrow$ & \textbf{mAP50}$\uparrow$ & \textbf{AP\textsubscript{S}}$\uparrow$ & \textbf{AP\textsubscript{M}}$\uparrow$ & \textbf{AP\textsubscript{L}}$\uparrow$\\
+    \midrule
+    \multirow{2}{*}{YOLO11m}      & COCO gốc   & 8,43  & 14,40 & 2,77  & 15,92 & 36,90\\
+                                  & Tinh chỉnh & 26,13 & 44,28 & 13,19 & 38,63 & 49,36\\
+    \midrule
+    \multirow{2}{*}{Faster R-CNN} & COCO gốc   & 10,98 & 20,32 & 5,23  & 19,36 & 36,98\\
+                                  & Tinh chỉnh & \textbf{27,60} & \textbf{47,99} & \textbf{14,91} & \textbf{40,34} & \textbf{50,85}\\
+    \midrule
+    \multirow{2}{*}{RF-DETR-M}    & COCO gốc   & 14,15 & 26,03 & 5,31  & 22,59 & 43,87\\
+                                  & Tinh chỉnh$^{\dagger}$ & 12,84 & 25,18 & 4,15  & 21,77 & 43,62\\
+    \bottomrule
+  \end{tabularx}
+  \nguon{Sáu lớp chung COCO--VisDrone; tricycle, awning-tricycle và vùng ignored là vùng bỏ qua. Tesla T4. $^{\dagger}$Checkpoint \nolinkurl{best_ema.pth} nạp trên Kaggle, chưa xác nhận trùng checkpoint dùng cho Bảng~\ref{tab:det}; xem phân tích bên dưới.}
+\end{table}
+
+\begin{figure}[!htbp]
+  \centering
+  \Hinh{figures/pretrain_vs_finetune_det.png}{\linewidth}
+  \caption{mAP50-95, mAP50 và AP theo kích thước của sáu cấu hình trên VisDrone2019-DET test-dev với sáu lớp chung. Cột nét liền là trọng số COCO gốc, cột gạch chéo là trọng số tinh chỉnh.}
+  \label{fig:coco-vs-ft-det}
+\end{figure}
+
+Bảng~\ref{tab:coco-vs-ft-det} và Hình~\ref{fig:coco-vs-ft-det} cho thấy tinh chỉnh tăng mạnh độ chính xác của YOLO11m và Faster R-CNN: mAP50-95 tăng lần lượt từ 8,43 lên 26,13 và từ 10,98 lên 27,60, tức khoảng 2,5 đến 3,1 lần. Mức tăng lớn nhất nằm ở đối tượng nhỏ, AP\textsubscript{S} của YOLO11m tăng gần 5 lần, phù hợp với việc ảnh drone chứa nhiều phương tiện chỉ vài chục pixel mà dữ liệu COCO ít gặp. Trọng số COCO gốc của RF-DETR-M đã tốt nhất trong ba bản gốc (14,15), có thể nhờ backbone DINOv2. Tuy nhiên, checkpoint tinh chỉnh của RF-DETR-M trong phép thử này lại thấp hơn bản gốc (12,84). Kết quả này mâu thuẫn với Bảng~\ref{tab:det}, nơi RF-DETR-M tinh chỉnh đạt mAP50-95 22,96 trên MOT test-dev, ngang hai detector còn lại, nên nhiều khả năng tệp \nolinkurl{best_ema.pth} được nạp không phải checkpoint \nolinkurl{checkpoint_best_total.pth} dùng cho tracking. Nhóm vì vậy chưa rút kết luận về tác dụng của tinh chỉnh với RF-DETR-M từ dòng này; cần chạy lại với đúng checkpoint.
+
+\subsection{Đánh giá chéo miền trên video camera đường phố}
+\label{sec:camera-duong-pho}
+
+Ứng dụng ở Chương~\ref{chap:ung-dung} chủ yếu chạy trên camera đường phố đặt thấp, khác hẳn góc nhìn từ trên cao của VisDrone. Để kiểm tra mức chuyển giao, nhóm dùng bộ dữ liệu \nolinkurl{clips-tests-annotations} tự xây dựng gồm 200 đoạn video camera giao thông 1920$\times$1080, mỗi đoạn 80 khung hình lấy mẫu ở khoảng 10 FPS. Nhãn ban đầu được sinh tự động bằng YOLO26n và BoT-SORT, sau đó được rà soát thủ công thành 153.817 hộp bao và 3.447 quỹ đạo thuộc năm lớp bicycle, car, motorcycle, bus và truck. Cả sáu cấu hình được chạy với cùng ByteTrack và cùng mã đánh giá (pycocotools cho phát hiện, TrackEval cho tracking, trung bình năm lớp); lớp VisDrone được quy đổi bicycle$\to$bicycle, car và van$\to$car, motor$\to$motorcycle, bus$\to$bus, truck$\to$truck.
+
+\begin{table}[!htbp]
+  \centering
+  \caption{Trọng số COCO gốc so với trọng số tinh chỉnh VisDrone trên 200 đoạn video camera đường phố (\%)}
+  \label{tab:camera-duong-pho}
+  \small
+  \begin{tabularx}{\textwidth}{@{}llCCCCC@{}}
+    \toprule
+    \textbf{Detector} & \textbf{Trọng số} & \textbf{mAP50}$\uparrow$ & \textbf{mAP50-95}$\uparrow$ & \textbf{HOTA}$\uparrow$ & \textbf{IDF1}$\uparrow$ & \textbf{FPS}$\uparrow$\\
+    \midrule
+    \multirow{2}{*}{YOLO11m}      & COCO gốc   & 45,96 & 31,97 & 44,80 & 48,29 & 34,5\\
+                                  & Tinh chỉnh & 12,99 & 7,17  & 10,89 & 10,94 & 36,9\\
+    \midrule
+    \multirow{2}{*}{Faster R-CNN} & COCO gốc   & 56,78 & 37,34 & 42,58 & 44,44 & 5,2\\
+                                  & Tinh chỉnh & 23,76 & 12,54 & 25,22 & 27,28 & 6,1\\
+    \midrule
+    \multirow{2}{*}{RF-DETR-M}    & COCO gốc   & \textbf{57,59} & \textbf{39,92} & \textbf{49,89} & \textbf{54,76} & 15,7\\
+                                  & Tinh chỉnh & 46,94 & 31,26 & 42,31 & 45,72 & 14,0\\
+    \bottomrule
+  \end{tabularx}
+  \nguon{Nhãn đã rà soát thủ công của 200 đoạn video; tracker ByteTrack cho mọi cấu hình; HOTA và IDF1 trung bình năm lớp. FPS: riêng mô hình phát hiện, batch 1, RTX 3060 dùng chung với tác vụ khác nên chỉ có ý nghĩa so sánh tương đối. RF-DETR-M tinh chỉnh dùng \nolinkurl{checkpoint_best_total.pth}.}
+\end{table}
+
+\begin{figure}[!htbp]
+  \centering
+  \Hinh{figures/clips_coco_vs_finetune.png}{0.95\linewidth}
+  \caption{mAP50 và HOTA của ba detector trên 200 đoạn video camera đường phố: trọng số COCO gốc (xanh) và trọng số tinh chỉnh trên VisDrone-DET (cam).}
+  \label{fig:camera-duong-pho}
+\end{figure}
+
+Kết quả ở Bảng~\ref{tab:camera-duong-pho} ngược với VisDrone: trên camera đường phố, trọng số tinh chỉnh kém hơn bản COCO gốc ở cả ba detector. YOLO11m giảm từ mAP50 45,96 xuống 12,99 và HOTA từ 44,80 xuống 10,89; Faster R-CNN giảm từ 56,78 xuống 23,76. RF-DETR-M giữ được tốt nhất nhưng vẫn mất khoảng 10 điểm mAP50. Quan sát định tính cho thấy YOLO11m tinh chỉnh gần như không phát hiện được xe lớn ở gần camera, vì dữ liệu huấn luyện VisDrone chủ yếu chứa phương tiện nhỏ nhìn từ trên cao. Như vậy tinh chỉnh giúp mô hình thích nghi với miền drone nhưng làm giảm khả năng tổng quát sang góc nhìn khác; đây là lý do ứng dụng dùng YOLO11n COCO làm mặc định cho camera đường phố và chỉ dùng YOLO11m tinh chỉnh cho video drone.
+
+Hai điểm cần lưu ý khi đọc bảng này. Thứ nhất, nhãn chuẩn được rà soát từ đầu ra của YOLO26n, một mô hình huấn luyện trên COCO, nên cách vẽ hộp và chia lớp phần nào nghiêng về các mô hình COCO. Thứ hai, MOTA trung bình năm lớp bị âm ở mọi cấu hình, chủ yếu do lớp truck: bản rà soát đã chuyển phần lớn hộp truck sang lớp khác (từ 9.727 còn 1.147 hộp), trong khi mô hình COCO vẫn gọi các xe này là truck, nên số dương tính giả rất lớn so với số nhãn của lớp. Vì vậy bảng dùng HOTA và IDF1; với riêng lớp car, các mô hình COCO đạt HOTA 73--77 và IDF1 82--86.
 
 \subsection{Tracking với tham số mặc định}
 Kết quả mặc định được giữ ở Bảng~\ref{tab:mac-dinh}, Phụ lục~\ref{app:mac-dinh}. Trên val, Faster R-CNN kết hợp BoT-SORT đạt HOTA 45,06 nhưng MOTA là $-2{,}86$, cho thấy lượng lỗi phát hiện có thể lớn dù một phần quỹ đạo vẫn được liên kết đúng. Với YOLO11m và RF-DETR-M, cùng BoT-SORT mặc định đạt HOTA lần lượt 48,43 và 47,71. Sự khác nhau giữa thang score của detector khiến một ngưỡng chung không đại diện cho điểm làm việc tốt nhất của từng tổ hợp. Đáng chú ý, trên test-dev cấu hình mặc định của YOLO11m lại nhỉnh hơn cấu hình đã dò trên val, với BoT-SORT đạt 52,53 so với 51,67 và ByteTrack đạt 47,68 so với 47,09. Nguyên nhân có thể là khác biệt phân bố giữa val và test-dev, chẳng hạn tỉ lệ đối tượng nhỏ 19,2\% so với 47,8\%, khiến ngưỡng tối ưu trên val không chuyển nguyên vẹn sang test-dev; báo cáo vẫn giữ cấu hình chọn trên val để không dùng test-dev làm tiêu chí chọn.
@@ -838,13 +912,37 @@ Các cột tốc độ được tính từ thời gian xử lý detector, phần
 \label{sec:han-che}
 Mỗi detector mới có một seed huấn luyện, chưa phản ánh biến thiên giữa các lần chạy. Độ phân giải và phép tăng cường dữ liệu khác nhau khiến so sánh gắn với cả kiến trúc lẫn cấu hình; muốn cô lập yếu tố kiến trúc cần thêm thí nghiệm cùng đầu vào. Các phép tách Re-ID/GMC và kiểm định theo chuỗi cần được bổ sung trong nghiên cứu tiếp theo; phân tích định tính hiện dựa trên một số khung hình chọn lọc nên chưa thay được đánh giá theo từng chuỗi. Nhánh mở rộng còn cho thấy Faster R-CNN + BoT-SORT tăng HOTA val tại 0,9, nên ma trận chính chỉ đại diện cho lưới đã công bố.
 
-Re-ID chưa được tinh chỉnh cho góc nhìn drone. Dữ liệu đánh giá chưa bao gồm giao thông Việt Nam, biển số hoặc trạng thái đèn tín hiệu; năm lớp tracking cũng không gồm xe máy, trong khi đây là lớp quan trọng của ứng dụng. FPS mới đo trên L4 và chưa tính toàn bộ luồng video. Vì vậy báo cáo xác nhận khả năng của nền tảng detection--tracking trên VisDrone, còn độ chính xác đọc biển số, sai số ước lượng tốc độ và thông lượng của ứng dụng ở Chương~\ref{chap:ung-dung} chưa được đánh giá định lượng.
+Re-ID chưa được tinh chỉnh cho góc nhìn drone. Dữ liệu đánh giá chính chưa bao gồm biển số hoặc trạng thái đèn tín hiệu, và năm lớp tracking của VisDrone không gồm xe máy, trong khi đây là lớp quan trọng của ứng dụng. Phép đánh giá trên camera đường phố ở mục~\ref{sec:camera-duong-pho} có lớp xe máy nhưng nhãn được rà soát từ đầu ra của một mô hình COCO, và dòng RF-DETR-M tinh chỉnh ở Bảng~\ref{tab:coco-vs-ft-det} cần chạy lại với đúng checkpoint. FPS mới đo trên L4 và chưa tính toàn bộ luồng video. Vì vậy báo cáo xác nhận khả năng của nền tảng detection--tracking trên VisDrone, còn độ chính xác đọc biển số và sai số ước lượng tốc độ của ứng dụng ở Chương~\ref{chap:ung-dung} chưa được đánh giá trên dữ liệu có nhãn; thông lượng toàn ứng dụng mới có một lần đo trên CPU (mục~\ref{sec:app-cho-o-mon}).
 
 % ------------------------------------------------------------------
 \chapter{Ứng dụng giám sát giao thông}
 \label{chap:ung-dung}
 
-Từ kết quả của Chương~\ref{chap:thuc-nghiem}, nhóm xây dựng một ứng dụng desktop giám sát giao thông đặt trong thư mục \texttt{tracking\_app/} của mã nguồn. Ứng dụng nhận tệp video, luồng RTSP hoặc camera USB, phát hiện và theo vết phương tiện, phát hiện và đọc biển số, ước lượng tốc độ khi camera đã được hiệu chỉnh, đồng thời lưu quỹ đạo cùng ảnh minh chứng để tra cứu và xuất báo cáo. Toàn bộ suy luận chạy bằng ONNX Runtime trên CPU hoặc GPU, và ứng dụng dùng bộ máy suy luận riêng trong \texttt{tracking\_app/engine/} thay vì gọi mã nghiên cứu trong \texttt{src/} lúc chạy. Ứng dụng chưa có mô-đun phát hiện vượt đèn đỏ; chức năng này được trình bày ở phần hướng phát triển.
+Từ kết quả của Chương~\ref{chap:thuc-nghiem}, nhóm xây dựng một ứng dụng desktop giám sát giao thông đặt trong thư mục \texttt{tracking\_app/} của mã nguồn. Ứng dụng nhận tệp video, luồng RTSP hoặc camera USB, phát hiện và theo vết phương tiện, phát hiện và đọc biển số, ước lượng tốc độ khi camera đã được hiệu chỉnh, đồng thời lưu quỹ đạo cùng ảnh minh chứng để tra cứu và xuất báo cáo. Toàn bộ suy luận chạy bằng ONNX Runtime trên CPU hoặc GPU, và ứng dụng dùng bộ máy suy luận riêng trong \texttt{tracking\_app/engine/} thay vì gọi mã nghiên cứu trong \texttt{src/} lúc chạy. Ứng dụng chưa có mô-đun phát hiện vượt đèn đỏ; chức năng này được trình bày ở phần hướng phát triển. Bảng~\ref{tab:app-io} tóm tắt đầu vào và đầu ra của ứng dụng.
+
+\begin{table}[!htbp]
+  \centering\small
+  \caption{Đầu vào và đầu ra của ứng dụng giám sát giao thông}
+  \label{tab:app-io}
+  \begin{tabularx}{\linewidth}{@{}l>{\raggedright\arraybackslash}X@{}}
+    \toprule
+    \textbf{Thành phần} & \textbf{Nội dung}\\
+    \midrule
+    \multicolumn{2}{@{}l}{\textit{Đầu vào}}\\
+    Nguồn video & Tệp video, URL \texttt{rtsp://} hoặc chỉ số camera USB; mỗi lúc chạy một phiên\\
+    Mô hình & Danh mục \texttt{models.json} gồm YOLO11n COCO, YOLO11m VisDrone và YOLO11s biển số ở định dạng ONNX; hai mô hình PP-OCRv5 phát hiện và nhận dạng chữ\\
+    Cấu hình & Ngưỡng phát hiện, tracker, bước nhảy khung hình, tham số OCR, lưu trong \texttt{settings.json}\\
+    Hiệu chỉnh tốc độ & Tùy chọn: bốn điểm ảnh của một hình chữ nhật trên mặt đường cùng kích thước thực tính bằng mét\\
+    \midrule
+    \multicolumn{2}{@{}l}{\textit{Đầu ra}}\\
+    Xem trực tiếp & Khung hình thu nhỏ có hộp xe, ID, biển số, tốc độ, quỹ đạo; FPS và thời gian từng bước\\
+    Cơ sở dữ liệu & SQLite gồm phiên, điểm quỹ đạo theo từng khung hình, biển số, minh chứng và tốc độ\\
+    Ảnh minh chứng & Ảnh xe, ảnh biển số, ảnh quỹ đạo và ảnh vi phạm tốc độ cho mỗi track\\
+    Phân tích & Bản đồ nhiệt mật độ, lưu lượng và vùng dừng của cả phiên (mục~\ref{sec:app-ban-do-nhiet})\\
+    Báo cáo & Tệp Excel gồm danh sách phương tiện, vi phạm tốc độ, quỹ đạo và bản đồ nhiệt, kèm thư mục ảnh\\
+    \bottomrule
+  \end{tabularx}
+\end{table}
 
 \section{Kiến trúc và luồng dữ liệu}
 \label{sec:app-kien-truc}
@@ -901,6 +999,17 @@ Lớp \texttt{InferencePipeline} trong \texttt{pipeline/session.py} ghép các m
   \nguon{Nguồn: \texttt{tracking\_app/README.md} và mã nguồn tương ứng.}
 \end{table}
 
+Mỗi khung hình đi qua các bước sau, với dữ liệu trao đổi giữa các bước là các kiểu bất biến được kiểm tra hợp lệ ngay khi tạo, và mọi hộp bao đều ở dạng $(x_1,y_1,x_2,y_2)$ tính bằng pixel của ảnh gốc:
+\begin{enumerate}
+  \item \textit{Phát hiện phương tiện.} Ảnh được thu về khung 640$\times$640 giữ tỉ lệ và đệm viền xám (\textit{letterbox}). Đầu ra YOLO có dạng $(1,\,4+C,\,N)$; điểm của các lớp không được chọn được đặt về 0 trước NMS để một hộp người không thể loại mất hộp xe máy trùng vị trí, rồi hộp được đưa về tọa độ ảnh gốc theo $(\mathbf{b}-\text{đệm})/s$ với $s$ là hệ số thu nhỏ.
+  \item \textit{Theo vết.} Phát hiện được tách theo lớp và mỗi lớp có một thể hiện tracker riêng, nên một car không bao giờ ghép nhầm với một motorcycle; ID cục bộ của từng lớp được ánh xạ sang ID duy nhất trong phiên.
+  \item \textit{Chọn xe đọc biển số.} Cứ 5 khung hình một lượt, chọn tối đa 4 xe theo quy tắc ở mục~\ref{sec:app-bien-so}.
+  \item \textit{Phát hiện biển số và OCR} trong vùng của các xe được chọn, rồi tổng hợp kết quả qua nhiều lần đọc.
+  \item \textit{Ước lượng tốc độ} khi đã hiệu chỉnh (mục~\ref{sec:app-toc-do}).
+  \item \textit{Hậu xử lý}: ghi điểm quỹ đạo, giữ ảnh xe và ảnh biển số có chất lượng tốt nhất (chỉ ghi đè khi điểm chất lượng, bằng độ tin cậy nhân diện tích, tăng ít nhất 20\%), dựng ảnh quỹ đạo khi xe rời khung hình và dựng khung xem trước.
+\end{enumerate}
+Một phiên dùng bốn luồng: luồng giải mã khung hình, luồng phiên chạy suy luận và hậu xử lý, luồng ghi ảnh minh chứng có hàng đợi tối đa 32 việc để không giữ quá nhiều khung hình trong bộ nhớ khi đĩa chậm, và luồng giao diện cứ 500~ms đọc trạng thái và ảnh xem trước. Giao diện không bao giờ gọi trực tiếp mô hình, nên cửa sổ vẫn phản hồi khi suy luận chậm. Khi chạy trên CPU, ONNX Runtime dùng số luồng bằng số lõi vật lý, vì các luồng siêu phân luồng làm chậm phép tích chập.
+
 \section{Phát hiện và theo vết phương tiện}
 \label{sec:app-theo-vet}
 
@@ -933,19 +1042,85 @@ tức tốc độ trung bình của xe khi đi qua vùng, tương tự cách cam
 
 Độ chính xác của phép đo phụ thuộc trực tiếp vào hiệu chỉnh: sai 10\% kích thước nhập vào dẫn đến sai khoảng 10\% tốc độ. Homography chỉ đúng với mặt đường phẳng, và với xe cao nhìn xiên, trung điểm cạnh đáy hộp có thể lệch khỏi điểm tiếp đất thật. Vì vậy số đo cần được đối chiếu với một xe chạy ở tốc độ đã biết trước khi dùng cho mục đích xử phạt.
 
+\section{Bản đồ nhiệt phân tích giao thông}
+\label{sec:app-ban-do-nhiet}
+
+Để phân tích cả phiên thay vì từng xe, ứng dụng dựng bản đồ nhiệt từ các điểm quỹ đạo đã lưu trong SQLite. Vì không cần chạy lại video, các phiên ghi trước khi có tính năng này vẫn phân tích được, và suy luận trực tiếp không bị chậm thêm. Mỗi điểm là điểm tiếp đất của xe, nên bản đồ cho biết xe ở đâu trên mặt đường chứ không phải vùng hộp bao che phủ. Các điểm được cộng dồn trên lưới ô 4 pixel, làm mượt bằng lọc Gauss, tô màu và phủ lên một khung hình nền của phiên. Có ba kiểu phân tích:
+\begin{itemize}
+  \item \textit{Mật độ chiếm chỗ}: mỗi điểm $i$ của một track được gán trọng số $\Delta t_i = t_{i+1}-t_i$, tức thời gian đến điểm kế tiếp của chính track đó; khoảng cách lớn hơn 1 giây được xem là mất dấu chứ không phải xe vẫn có mặt. Giá trị mỗi vùng là tổng số giây xe có mặt, báo theo ô 40$\times$40 pixel, nên vùng đông xe và ùn tắc nổi bật.
+  \item \textit{Lưu lượng}: quỹ đạo của mỗi track được vẽ một lần thành đường gấp khúc, nên giá trị một vị trí là số xe khác nhau đã đi qua; xe đứng chờ lâu tại một chỗ vẫn chỉ được đếm một lần, và khoảng trống do bước nhảy khung hình được nối liền.
+  \item \textit{Vùng chậm và dừng}: giống mật độ chiếm chỗ nhưng chỉ tính khi tốc độ tương đối $\lVert\mathbf{p}_i-\mathbf{p}_{i-1}\rVert/(h_i\,\Delta t)$ nhỏ hơn 0,3, với $h_i$ là chiều cao hộp bao. Chuẩn hóa theo chiều cao hộp giúp ngưỡng không phụ thuộc khoảng cách tới camera và không cần hiệu chỉnh tốc độ; hàng chờ đèn và xe đỗ hiện rõ.
+\end{itemize}
+Điểm của các hộp chạm mép dưới khung hình, trong khoảng 1\% chiều cao, bị loại, vì xe bị khung cắt khiến cạnh đáy hộp là mép ảnh chứ không phải điểm tiếp đất; nếu giữ lại, chúng tạo một dải nóng giả dọc mép dưới. Người dùng lọc được theo loại xe và khoảng thời gian trong video, và kết quả xuất Excel có thêm trang bản đồ nhiệt với tổng giá trị của từng kiểu phân tích trên lưới 8$\times$6 vùng của khung hình để so sánh các khu vực. Hình~\ref{fig:app-heatmap} minh họa ba kiểu bản đồ trên một phiên thực tế gồm 490 track trong 93 giây.
+
+\begin{figure}[!htbp]
+  \centering
+  \Hinh{figures/app_heatmap_modes.jpg}{\linewidth}
+  \caption{Ba kiểu bản đồ nhiệt trên một phiên camera đường phố (490 track, 93 giây). Trái: mật độ chiếm chỗ, nóng nhất ở vạch qua đường phía trên và vỉa hè trái; giữa: lưu lượng, thể hiện các luồng xe chạy dọc lên; phải: vùng chậm và dừng, chỉ còn các điểm xe đỗ trên vỉa hè. Phiên này được ghi trước khi có tính năng nên nền là ảnh quỹ đạo của một track; các phiên mới dùng khung hình đầu tiên làm nền.}
+  \label{fig:app-heatmap}
+\end{figure}
+
 \section{Lưu trữ, tra cứu và xuất minh chứng}
 \label{sec:app-luu-tru}
 
 Mỗi phiên được lưu trong cơ sở dữ liệu SQLite gồm các bảng phiên, điểm quỹ đạo, biển số, minh chứng và tốc độ. Quỹ đạo là chuỗi trung điểm cạnh đáy hộp tính bằng pixel trên khung hình gốc, không phải tọa độ GPS, và hai đoạn quỹ đạo của cùng một xe bị đổi ID không được tự động nối lại. Ảnh minh chứng được lưu dạng JPEG, gồm quỹ đạo vẽ trên khung hình cuối cùng xe xuất hiện, ảnh cắt phương tiện, ảnh cắt biển số kể cả khi OCR không đọc được, và ảnh vi phạm tốc độ.
 
-Trang lịch sử phiên cho phép tìm theo ID hoặc biển số, xem quỹ đạo và ảnh minh chứng, lọc riêng các xe vượt tốc độ và đọc lại OCR cho một track với cấu hình tiền xử lý mới mà không cần chạy lại video. Chức năng xuất Excel được viết bằng thư viện chuẩn của Python, tạo một trang danh sách phương tiện có các cột tốc độ và một trang danh sách vi phạm tốc độ, đồng thời sao chép ảnh minh chứng vào thư mục cạnh tệp kết quả và ghi đường dẫn tương đối. Giao diện được mô tả ở Phụ lục~\ref{app:giao-dien}.
+Trang lịch sử phiên cho phép tìm theo ID hoặc biển số, xem quỹ đạo và ảnh minh chứng, lọc riêng các xe vượt tốc độ và đọc lại OCR cho một track với cấu hình tiền xử lý mới mà không cần chạy lại video. Chức năng xuất Excel được viết bằng thư viện chuẩn của Python, tạo các trang danh sách phương tiện có các cột tốc độ, danh sách vi phạm tốc độ, quỹ đạo chi tiết và bản đồ nhiệt, đồng thời sao chép ảnh minh chứng vào thư mục cạnh tệp kết quả và ghi đường dẫn tương đối. Giao diện được mô tả ở Phụ lục~\ref{app:giao-dien}.
+
+\section{Minh họa}
+\label{sec:app-cho-o-mon}
+
+Để minh họa toàn bộ chức năng trên một luồng thực tế, nhóm chạy ứng dụng trên đoạn video camera giám sát tại chợ Ô Môn (1920$\times$1080, 19,67 FPS, dài 98,9 giây, 1.946 khung hình), nơi chủ yếu là xe máy đi chậm theo hai chiều. Cấu hình là cấu hình mặc định: YOLO11n COCO, ByteTrack, xử lý mọi khung hình, tìm biển số sau mỗi 5 khung hình, OCR PP-OCRv5 qua ONNX Runtime có sửa định dạng biển Việt Nam. Vùng đo tốc độ là một hình chữ nhật 7~m $\times$ 12~m do người dùng khai báo trên mặt đường. Giới hạn tốc độ được hạ xuống 30 km/h chỉ để minh họa chức năng chụp vi phạm, vì không xe nào trong đoạn video vượt mức mặc định 60 km/h. Bảng~\ref{tab:app-cho-o-mon} tóm tắt kết quả.
+
+\begin{table}[!htbp]
+  \centering\small
+  \caption{Kết quả chạy minh họa ứng dụng}
+  \label{tab:app-cho-o-mon}
+  \begin{tabularx}{\linewidth}{@{}l>{\raggedright\arraybackslash}X@{}}
+    \toprule
+    \textbf{Hạng mục} & \textbf{Kết quả}\\
+    \midrule
+    Theo vết & 37 track (36 xe máy, 1 ô tô)\\
+    Biển số & 17 track có ảnh biển số; 15 track đọc được chuỗi, ứng với 13 biển khác nhau\\
+    Kiểm tra OCR bằng mắt & 12/13 biển đọc đúng toàn chuỗi; 1 biển đọc sai và bị luật định dạng đánh dấu không hợp lệ; 2 ảnh không đọc được (1 phát hiện nhầm, 1 biển quá mờ)\\
+    Tốc độ & 33 track có số đo trong vùng; trung bình 20,3 km/h, từ 10,7 đến 33,3 km/h\\
+    Vi phạm (ngưỡng minh họa 30 km/h) & 2 xe, mỗi xe một ảnh toàn khung hình\\
+    Thông lượng & 6,9 khung hình/giây trên CPU AMD Ryzen 7 7730U (282 giây cho 1.946 khung hình), đã gồm OCR, ghi dữ liệu và khung xem trước\\
+    Thời gian từng bước & Phát hiện xe 66,7 ms/khung hình; theo vết 10,1 ms; phát hiện biển số 230 ms/lượt (384 lượt); OCR 69,7 ms/lần đọc (61 lần)\\
+    \bottomrule
+  \end{tabularx}
+  \nguon{Một lần chạy, không có nhãn chuẩn; độ đúng OCR được kiểm tra bằng mắt trên ảnh biển số đã lưu, chưa phải đánh giá trên tập có nhãn.}
+\end{table}
+
+\begin{figure}[!htbp]
+  \centering
+  \Hinh{figures/app_chomon_evidence.jpg}{\linewidth}
+  \caption{Ảnh minh chứng do ứng dụng sinh ra. Trái: ảnh vi phạm của track \#12 tại thời điểm vượt ngưỡng minh họa 30 km/h, vùng đo tô vàng, xe vi phạm tô đỏ kèm ID, biển số và tốc độ; biển số trên ảnh là lần đọc tạm thời lúc chụp (65D006163), sau đó cơ chế đồng thuận chọn 65D806163. Phải: quỹ đạo của track \#22 (biển 65T11696) vẽ trên khung hình cuối cùng xe xuất hiện.}
+  \label{fig:app-cho-o-mon}
+\end{figure}
+
+\begin{figure}[!htbp]
+  \centering
+  \begin{subfigure}[t]{0.56\linewidth}\centering
+    \Hinh{figures/app_chomon_plates.jpg}{\linewidth}
+    \caption{Ảnh biển số đã lưu và chuỗi được chọn của từng track; chữ đỏ là lần đọc không hợp lệ hoặc không đọc được.}
+  \end{subfigure}\hfill
+  \begin{subfigure}[t]{0.42\linewidth}\centering
+    \Hinh{figures/app_chomon_flow.jpg}{\linewidth}
+    \caption{Bản đồ lưu lượng của cả phiên trên khung hình nền.}
+  \end{subfigure}
+  \caption{Đọc biển số và phân tích lưu lượng.}
+  \label{fig:app-cho-o-mon-bien-so}
+\end{figure}
+
+Kết quả cũng cho thấy giới hạn của luồng hiện tại. Hai cặp track mang cùng biển số (65H126135 và 65T11696), tức cùng một xe bị tách thành hai ID; biển số có thể được dùng để nối các đoạn này trong phiên bản sau. Ở 6,9 FPS trên CPU, ứng dụng chậm hơn tốc độ 19,67 FPS của nguồn, nên với luồng trực tiếp cần tăng bước nhảy khung hình lên khoảng 3 hoặc chạy trên GPU; phát hiện biển số là bước tốn thời gian nhất mỗi lượt. Tốc độ đo được chưa được đối chiếu với xe chạy ở tốc độ đã biết, nên các số trên chỉ minh họa cách ứng dụng đo.
 
 \section{Kiểm thử và phạm vi hiện tại}
 \label{sec:app-pham-vi}
 
-Thư mục \texttt{tests/} chứa các kiểm thử đơn vị cho ứng dụng, trong đó \nolinkurl{test_tracking_app.py} kiểm tra việc ghép pipeline, đọc và sửa biển số, quản lý phiên và lưu trữ, \nolinkurl{test_plate_consensus.py} kiểm tra cơ chế đồng thuận biển số, còn \nolinkurl{test_speed.py} kiểm tra ước lượng tốc độ trên một đoạn đường phối cảnh mô phỏng có rung hộp bao, việc loại bước nhảy bất thường cùng việc chụp và xuất ảnh vi phạm. Các kiểm thử này xác nhận hành vi của mã nguồn, không phải độ chính xác trên dữ liệu thực.
+Thư mục \texttt{tests/} chứa các kiểm thử đơn vị cho ứng dụng, trong đó \nolinkurl{test_tracking_app.py} kiểm tra việc ghép pipeline, đọc và sửa biển số, quản lý phiên và lưu trữ, \nolinkurl{test_plate_consensus.py} kiểm tra cơ chế đồng thuận biển số, còn \nolinkurl{test_speed.py} kiểm tra ước lượng tốc độ trên một đoạn đường phối cảnh mô phỏng có rung hộp bao, việc loại bước nhảy bất thường cùng việc chụp và xuất ảnh vi phạm, và \nolinkurl{test_heatmap.py} kiểm tra ba kiểu bản đồ nhiệt trên quỹ đạo mô phỏng, chẳng hạn một xe hiện diện 2 giây cho đúng 2 xe-giây và năm xe qua cùng làn cộng một xe đứng chờ cho lưu lượng 6 xe. Các kiểm thử này xác nhận hành vi của mã nguồn, không phải độ chính xác trên dữ liệu thực.
 
-Giao diện hiển thị FPS xử lý, thời gian suy luận trung bình và thời gian của từng bước gồm phát hiện phương tiện, theo vết, phát hiện biển số, OCR và ước lượng tốc độ, nhưng nhóm chưa lưu một phép đo chuẩn hóa nào cho toàn ứng dụng. Mã nguồn cũng không chứa số liệu đánh giá độ chính xác của detector biển số, OCR hay sai số tốc độ trên dữ liệu có nhãn. Vì vậy báo cáo không nêu chỉ số định lượng cho ứng dụng; các phép đo này cùng mô-đun vượt đèn đỏ là nội dung của hướng phát triển.
+Giao diện hiển thị FPS xử lý, thời gian suy luận trung bình và thời gian của từng bước gồm phát hiện phương tiện, theo vết, phát hiện biển số, OCR và ước lượng tốc độ, nhưng ngoài lần chạy minh họa ở mục~\ref{sec:app-cho-o-mon}, nhóm chưa có phép đo chuẩn hóa cho toàn ứng dụng trên nhiều video và phần cứng. Nhóm cũng chưa đánh giá độ chính xác của detector biển số, OCR hay sai số tốc độ trên dữ liệu có nhãn; các phép đo này cùng mô-đun vượt đèn đỏ là nội dung của hướng phát triển.
 
 % ------------------------------------------------------------------
 \addchap{Kết luận và hướng phát triển}
@@ -957,7 +1132,7 @@ Giao diện hiển thị FPS xử lý, thời gian suy luận trung bình và th
 
 Trong ma trận chính với ngưỡng chọn trên val, BoT-SORT cho HOTA cao nhất với cả ba detector (Q1); Faster R-CNN và YOLO11m kết hợp BoT-SORT đạt lần lượt 51,68 và 51,67, trong khi RF-DETR-M đạt 49,85. Khoảng cách oracle 37,92--43,48 điểm HOTA cho thấy chất lượng phát hiện là yếu tố giới hạn lớn, đồng thời nhấn mạnh tương tác giữa bỏ sót và đứt quỹ đạo (Q2). Về triển khai (Q3), YOLO11m + ByteTrack đạt 101,0 FPS với HOTA 47,09; YOLO11m + BoT-SORT đạt 25,9 FPS với HOTA 51,67 trong phép đo xử lý trên L4. Hai cấu hình này định hướng thiết kế ứng dụng ở Chương~\ref{chap:ung-dung}, trong đó ByteTrack là tracker mặc định và BoT-SORT là lựa chọn khi ưu tiên giữ định danh.
 
-Kết quả hiện tại cung cấp nền tảng mô-đun có thể thay detector và tracker, bộ quy tắc dữ liệu dùng chung cùng bảng đánh giá có nguồn truy vết. Nền tảng này đã được hiện thực thành ứng dụng desktop chạy bằng ONNX Runtime, kết hợp YOLO11n hoặc YOLO11m với năm tracker, phát hiện biển số bằng YOLO11s, đọc biển số bằng PP-OCRv5 có sửa định dạng và đồng thuận nhiều lần đọc, ước lượng tốc độ qua homography, đồng thời lưu lịch sử phiên và xuất minh chứng ra Excel. Khi ưu tiên thông lượng, ByteTrack giúp dành ngân sách tính toán cho các mô-đun nghiệp vụ khác; khi định danh là ưu tiên, BoT-SORT là ứng viên phù hợp. Faster R-CNN vẫn là đối chứng chất lượng, nhất là lớp pedestrian, nhưng có chi phí cao trong phép đo hiện tại. Lựa chọn cuối cùng phải được kiểm tra trên video thực tế, đặc biệt ở điều kiện ban đêm, đối tượng nhỏ và luồng xe đông.
+Kết quả hiện tại cung cấp nền tảng mô-đun có thể thay detector và tracker, bộ quy tắc dữ liệu dùng chung cùng bảng đánh giá có nguồn truy vết. Nền tảng này đã được hiện thực thành ứng dụng desktop chạy bằng ONNX Runtime, kết hợp YOLO11n hoặc YOLO11m với năm tracker, phát hiện biển số bằng YOLO11s, đọc biển số bằng PP-OCRv5 có sửa định dạng và đồng thuận nhiều lần đọc, ước lượng tốc độ qua homography, phân tích phiên bằng bản đồ nhiệt mật độ, lưu lượng và vùng dừng, đồng thời lưu lịch sử phiên và xuất minh chứng ra Excel. Đánh giá chéo miền trên 200 đoạn video camera đường phố cho thấy trọng số tinh chỉnh trên VisDrone kém hơn trọng số COCO gốc ở cả ba detector, dù trên VisDrone tinh chỉnh tăng mAP50-95 của YOLO11m và Faster R-CNN khoảng 2,5--3 lần; vì vậy ứng dụng dùng YOLO11n COCO cho camera đường phố và YOLO11m tinh chỉnh cho video drone. Khi ưu tiên thông lượng, ByteTrack giúp dành ngân sách tính toán cho các mô-đun nghiệp vụ khác; khi định danh là ưu tiên, BoT-SORT là ứng viên phù hợp. Faster R-CNN vẫn là đối chứng chất lượng, nhất là lớp pedestrian, nhưng có chi phí cao trong phép đo hiện tại. Lựa chọn cuối cùng phải được kiểm tra trên video thực tế, đặc biệt ở điều kiện ban đêm, đối tượng nhỏ và luồng xe đông.
 
 Về mô hình, hướng tiếp theo là thử tăng độ phân giải hoặc suy luận chia lát SAHI \cite{akyon2022sahi} để cải thiện phát hiện đối tượng nhỏ, đồng thời đo lại FPS và lỗi hộp trùng. Với tracking, nhóm cần thực hiện ablation Re-ID/GMC, khảo sát chuyển động camera và tinh chỉnh Re-ID trên crop phù hợp với đối tượng giao thông. Các cải tiến được chọn bằng val và đánh giá trên video độc lập, tránh điều chỉnh dựa vào kết quả test-dev đã báo cáo.
 
@@ -1311,13 +1486,20 @@ Trang \textit{Live monitor} cho phép chọn tệp video, nhập địa chỉ RT
 
 Trang \textit{Session history} liệt kê các phiên và phương tiện, cho phép tìm theo ID hoặc biển số, sắp xếp theo cột tốc độ lớn nhất và lọc riêng các xe vượt tốc độ. Khi chọn một track, trang hiển thị quỹ đạo vẽ trên khung hình cuối cùng xe xuất hiện kèm điểm đầu, điểm cuối và hộp bao cuối, cùng ảnh cắt phương tiện, ảnh cắt biển số và ảnh vi phạm tốc độ nếu có. Từ trang này người dùng có thể đọc lại OCR cho track đang chọn với cấu hình tiền xử lý hiện hành và xuất phiên ra tệp Excel kèm thư mục ảnh minh chứng.
 
-Trang \textit{Model settings} gồm các thẻ cấu hình cho detector phương tiện và các lớp được chọn, ngưỡng score và IoU riêng cho phương tiện và biển số, tracker và ngưỡng tạo track, thiết bị tính toán, bước nhảy khung hình, chu kỳ và ngân sách phát hiện biển số, các tham số OCR như hệ số phóng to, chế độ tăng tương phản và quy tắc sửa định dạng biển số, độ rộng khung xem trước, cùng thẻ ước lượng tốc độ chứa chuỗi hiệu chỉnh và giới hạn tốc độ. Mỗi thẻ có nút \textit{Save} chỉ lưu các trường của thẻ đó và nút \textit{Reset defaults} khôi phục giá trị mặc định; cấu hình được ghi vào tệp \texttt{outputs/tracking\_app/settings.json}, còn dữ liệu phiên nằm trong \texttt{outputs/tracking\_app/sessions.sqlite3}. Hình~\ref{fig:app-giao-dien} là vị trí dành cho ảnh chụp giao diện.
+Trang \textit{Model settings} gồm các thẻ cấu hình cho detector phương tiện và các lớp được chọn, ngưỡng score và IoU riêng cho phương tiện và biển số, tracker và ngưỡng tạo track, thiết bị tính toán, bước nhảy khung hình, chu kỳ và ngân sách phát hiện biển số, các tham số OCR như hệ số phóng to, chế độ tăng tương phản và quy tắc sửa định dạng biển số, độ rộng khung xem trước, cùng thẻ ước lượng tốc độ chứa chuỗi hiệu chỉnh và giới hạn tốc độ. Mỗi thẻ có nút \textit{Save} chỉ lưu các trường của thẻ đó và nút \textit{Reset defaults} khôi phục giá trị mặc định; cấu hình được ghi vào tệp \texttt{outputs/tracking\_app/settings.json}, còn dữ liệu phiên nằm trong \texttt{outputs/tracking\_app/sessions.sqlite3}. Hình~\ref{fig:app-giao-dien} và Hình~\ref{fig:app-giao-dien-lich-su} là ảnh chụp giao diện khi chạy ứng dụng trên video ở mục~\ref{sec:app-cho-o-mon}.
 
 \begin{figure}[!htbp]
   \centering
-  \fbox{\parbox[c][5cm][c]{0.8\linewidth}{\centering\color{goiy}\small Chèn ảnh chụp giao diện\\(trang \textit{Live monitor} khi đang xử lý video)}}
-  \caption{Giao diện trang \textit{Live monitor} của ứng dụng giám sát giao thông.}
+  \Hinh{figures/app_ui_live.png}{\linewidth}
+  \caption{Trang \textit{Live monitor} khi đang xử lý video: khung xem trước vẽ hộp bao, ID, biển số đã đọc (track \#3, 65E161767), vệt quỹ đạo và vùng đo tốc độ màu vàng; phía trên là FPS xử lý, thời gian suy luận trung bình và tích lũy; bảng ở góc phải là phân rã thời gian theo từng bước, mở bằng nút \textit{Show details}; phía dưới là chọn nguồn video, hiệu chỉnh tốc độ và nút \textit{Start AI}/\textit{Stop}.}
   \label{fig:app-giao-dien}
+\end{figure}
+
+\begin{figure}[!htbp]
+  \centering
+  \Hinh{figures/app_ui_history.png}{\linewidth}
+  \caption{Trang \textit{Session history}: chọn phiên, tìm theo biển số, lọc xe vượt tốc độ, bảng track với biển số, loại xe, tốc độ lớn nhất, thời gian và số điểm; khi chọn track \#12, phía dưới hiện quỹ đạo trên khung hình cuối, ảnh xe, ảnh biển số và ảnh vi phạm tốc độ. Các nút phía trên đọc lại OCR, mở cửa sổ bản đồ nhiệt và xuất Excel.}
+  \label{fig:app-giao-dien-lich-su}
 \end{figure}
 
 \end{document}
