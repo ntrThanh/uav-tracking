@@ -1,0 +1,7 @@
+checkpoint,detector,mAP50,mAP50_95,HOTA,IDF1,MOTA,fps_model,wall_min
+COCO goc,frcnn_r50_coco,56.78,37.34,42.58,44.44,-243.87,5.24,63.30
+COCO goc,rfdetr_m_coco,57.59,39.92,49.89,54.76,-53.39,15.71,24.61
+COCO goc,yolo11m_coco,45.96,31.97,44.80,48.29,-43.52,34.45,13.43
+Fine-tune VisDrone DET,frcnn_r50,23.76,12.54,25.22,27.28,-72.41,6.08,54.94
+Fine-tune VisDrone DET,rfdetr_m,46.94,31.26,42.31,45.72,-17.93,14.03,26.92
+Fine-tune VisDrone DET,yolo11m,12.99,7.17,10.89,10.94,-31.82,36.87,12.90
