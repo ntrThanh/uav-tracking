@@ -10,19 +10,22 @@ import numpy as np
 import yaml
 
 from tracking_app.config import Settings
-from .readers import normalize_plate
+from .readers import normalize_plate, reading_order
 
 
 class PaddleONNXReader:
     def __init__(self, settings: Settings) -> None:
         import onnxruntime as ort
+        from tracking_app.engine.runtime import providers_for, session_options
 
-        providers = ort.get_available_providers()
-        if settings.device == "cuda" and "CUDAExecutionProvider" not in providers:
-            raise RuntimeError("ONNX Runtime has no CUDAExecutionProvider")
-        selected = ["CUDAExecutionProvider", "CPUExecutionProvider"] if settings.device == "cuda" else ["CPUExecutionProvider"]
-        self.detector = ort.InferenceSession(str(settings.ocr_detection_dir + "/inference.onnx"), providers=selected)
-        self.recognizer = ort.InferenceSession(str(settings.ocr_model_dir + "/inference.onnx"), providers=selected)
+        selected = providers_for(settings.device)
+        options = session_options()
+        self.detector = ort.InferenceSession(str(settings.ocr_detection_dir + "/inference.onnx"), options,
+                                             providers=selected)
+        self.recognizer = ort.InferenceSession(str(settings.ocr_model_dir + "/inference.onnx"), options,
+                                               providers=selected)
+        self.detector_input = self.detector.get_inputs()[0].name
+        self.recognizer_input = self.recognizer.get_inputs()[0].name
         with open(settings.ocr_model_dir + "/inference.yml", encoding="utf-8") as stream:
             metadata = yaml.safe_load(stream)
         self.characters = ["", *metadata["PostProcess"]["character_dict"], " "]
@@ -45,7 +48,7 @@ class PaddleONNXReader:
 
     def _regions(self, image: np.ndarray) -> list[tuple[int, int, int, int]]:
         tensor, sx, sy = self._prepare_detection(image)
-        output = self.detector.run(None, {self.detector.get_inputs()[0].name: tensor})[0]
+        output = self.detector.run(None, {self.detector_input: tensor})[0]
         probability = np.asarray(output)[0, 0]
         mask = (probability > self.text_threshold).astype(np.uint8) * 255
         contours, _ = cv2.findContours(mask, cv2.RETR_LIST, cv2.CHAIN_APPROX_SIMPLE)
@@ -63,7 +66,7 @@ class PaddleONNXReader:
             x2 = min(image.shape[1], int(cx + expanded_width/2)); y2 = min(image.shape[0], int(cy + expanded_height/2))
             if x2 > x1 and y2 > y1:
                 regions.append((x1, y1, x2, y2))
-        return sorted(regions, key=lambda box: (box[1], box[0]))[:12]
+        return [regions[i] for i in reading_order(regions)][:12]
 
     def _recognize(self, crop: np.ndarray) -> tuple[str, float] | None:
         height, width = crop.shape[:2]
@@ -72,7 +75,7 @@ class PaddleONNXReader:
         tensor = np.zeros((48, 320, 3), np.float32)
         tensor[:, :target_width] = (resized - .5) / .5
         tensor = np.ascontiguousarray(tensor.transpose(2, 0, 1)[None])
-        scores = np.asarray(self.recognizer.run(None, {self.recognizer.get_inputs()[0].name: tensor})[0])[0]
+        scores = np.asarray(self.recognizer.run(None, {self.recognizer_input: tensor})[0])[0]
         indices = scores.argmax(axis=1)
         confidence = scores.max(axis=1)
         chars, values = [], []

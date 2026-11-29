@@ -10,6 +10,9 @@ import cv2
 import numpy as np
 
 
+EVIDENCE_KINDS = ("vehicle", "plate", "trajectory", "speeding")
+
+
 class SessionStore:
     def __init__(self, path: Path) -> None:
         self.path = path
@@ -39,12 +42,20 @@ class SessionStore:
                     path TEXT NOT NULL,
                     PRIMARY KEY (session_id, track_id, kind)
                 );
+                CREATE TABLE IF NOT EXISTS speeds (
+                    session_id TEXT NOT NULL, track_id INTEGER NOT NULL,
+                    speed_kmh REAL NOT NULL, max_speed_kmh REAL NOT NULL, limit_kmh REAL NOT NULL,
+                    speeding INTEGER NOT NULL, frame_id INTEGER NOT NULL, video_time REAL NOT NULL,
+                    PRIMARY KEY (session_id, track_id)
+                );
                 CREATE INDEX IF NOT EXISTS idx_points_session ON points(session_id, frame_id);
             """)
 
     def _db(self) -> sqlite3.Connection:
         db = sqlite3.connect(self.path, timeout=10)
         db.row_factory = sqlite3.Row
+        # Fewer fsyncs; a crash can lose the last transaction but cannot corrupt the database.
+        db.execute("PRAGMA synchronous=NORMAL")
         return db
 
     def start(self, session_id: str, kind: str, label: str, started: str, settings_json: str) -> None:
@@ -60,12 +71,20 @@ class SessionStore:
         with self._db() as db:
             db.execute("UPDATE sessions SET status='running' WHERE id=?", (session_id,))
 
-    def add_points(self, session_id: str, frame_id: int, timestamp: float, tracks: tuple) -> None:
+    @staticmethod
+    def point_rows(session_id: str, frame_id: int, timestamp: float, tracks: tuple) -> list[tuple]:
         rows = []
         for track in tracks:
             x1, y1, x2, y2 = track.bbox
             rows.append((session_id, track.track_id, frame_id, timestamp, (x1+x2)/2, y2,
                          x1, y1, x2, y2, track.class_name, track.confidence))
+        return rows
+
+    def add_points(self, session_id: str, frame_id: int, timestamp: float, tracks: tuple) -> None:
+        self.add_point_rows(self.point_rows(session_id, frame_id, timestamp, tracks))
+
+    def add_point_rows(self, rows: list[tuple]) -> None:
+        """Insert many frames of points in one transaction."""
         if rows:
             with self._db() as db:
                 db.executemany("INSERT OR REPLACE INTO points VALUES(?,?,?,?,?,?,?,?,?,?,?,?)", rows)
@@ -84,9 +103,21 @@ class SessionStore:
                 plate=excluded.plate, confidence=excluded.confidence, first_frame=excluded.first_frame""",
                        (session_id, track_id, plate, confidence, frame_id))
 
+    def set_speed(self, session_id: str, track_id: int, speed_kmh: float, max_speed_kmh: float,
+                  limit_kmh: float, speeding: bool, frame_id: int, video_time: float) -> None:
+        """Store a track's speed summary; a track flagged as speeding stays flagged."""
+        with self._db() as db:
+            db.execute("""INSERT INTO speeds VALUES(?,?,?,?,?,?,?,?) ON CONFLICT(session_id,track_id) DO UPDATE SET
+                speed_kmh=excluded.speed_kmh, max_speed_kmh=MAX(speeds.max_speed_kmh, excluded.max_speed_kmh),
+                limit_kmh=excluded.limit_kmh, speeding=MAX(speeds.speeding, excluded.speeding),
+                frame_id=CASE WHEN speeds.speeding THEN speeds.frame_id ELSE excluded.frame_id END,
+                video_time=CASE WHEN speeds.speeding THEN speeds.video_time ELSE excluded.video_time END""",
+                       (session_id, track_id, speed_kmh, max_speed_kmh, limit_kmh, int(speeding),
+                        frame_id, video_time))
+
     def save_evidence(self, session_id: str, track_id: int, kind: str, image: np.ndarray,
                       frame_id: int, video_time: float, confidence: float) -> Path:
-        if kind not in ("vehicle", "plate", "trajectory") or track_id <= 0 or not session_id.isalnum():
+        if kind not in EVIDENCE_KINDS or track_id <= 0 or not session_id.isalnum():
             raise ValueError("Invalid evidence identifier")
         if image.size == 0:
             raise ValueError("Cannot save an empty evidence image")
@@ -123,13 +154,16 @@ class SessionStore:
             row = db.execute("SELECT settings_json FROM sessions WHERE id=?", (session_id,)).fetchone()
         return json.loads(row["settings_json"]) if row else None
 
-    def tracks(self, session_id: str, plate_filter: str = "") -> list[dict]:
+    def tracks(self, session_id: str, plate_filter: str = "", speeding_only: bool = False) -> list[dict]:
         query = """SELECT p.track_id, MIN(p.video_time) AS first_time, MAX(p.video_time) AS last_time,
-            COUNT(*) AS points, MAX(p.class_name) AS class_name, l.plate, l.confidence AS plate_confidence
+            COUNT(*) AS points, MAX(p.class_name) AS class_name, l.plate, l.confidence AS plate_confidence,
+            s.speed_kmh, s.max_speed_kmh, s.limit_kmh, COALESCE(s.speeding, 0) AS speeding
             FROM points p LEFT JOIN plates l ON l.session_id=p.session_id AND l.track_id=p.track_id
-            WHERE p.session_id=? AND COALESCE(l.plate,'') LIKE ? GROUP BY p.track_id ORDER BY first_time"""
+            LEFT JOIN speeds s ON s.session_id=p.session_id AND s.track_id=p.track_id
+            WHERE p.session_id=? AND COALESCE(l.plate,'') LIKE ? AND (? = 0 OR s.speeding = 1)
+            GROUP BY p.track_id ORDER BY first_time"""
         with self._db() as db:
-            rows = db.execute(query, (session_id, f"%{plate_filter}%")).fetchall()
+            rows = db.execute(query, (session_id, f"%{plate_filter}%", int(speeding_only))).fetchall()
         return [dict(row) for row in rows]
 
     def points(self, session_id: str, track_id: int) -> list[dict]:
@@ -141,13 +175,16 @@ class SessionStore:
     def export_excel(self, session_id: str, target: Path) -> Path:
         from .excel import write_xlsx
         summary = [["Track ID", "License plate", "OCR confidence", "Vehicle type", "Start (s)",
-                    "End (s)", "Points", "Trajectory image", "Vehicle image", "Plate image"]]
+                    "End (s)", "Points", "Speed (km/h)", "Max speed (km/h)", "Speeding",
+                    "Trajectory image", "Vehicle image", "Plate image", "Speeding image"]]
+        violations = [["Track ID", "License plate", "Vehicle type", "Max speed (km/h)", "Limit (km/h)",
+                       "Frame", "Time (s)", "Speeding image", "Plate image"]]
         tracks = self.tracks(session_id)
         evidence_target = target.with_name(f"{target.stem}_evidence")
         for item in tracks:
             images = self.evidence(session_id, item["track_id"])
             image_paths = []
-            for kind in ("trajectory", "vehicle", "plate"):
+            for kind in ("trajectory", "vehicle", "plate", "speeding"):
                 source = images.get(kind, {}).get("path")
                 if source and source.is_file():
                     destination = evidence_target / source.name
@@ -156,12 +193,20 @@ class SessionStore:
                     image_paths.append(str(destination.relative_to(target.parent)))
                 else:
                     image_paths.append(None)
+            speed = lambda value: round(value, 1) if value is not None else None  # noqa: E731
             summary.append([item["track_id"], item["plate"], item["plate_confidence"], item["class_name"],
-                            item["first_time"], item["last_time"], item["points"], *image_paths])
+                            item["first_time"], item["last_time"], item["points"],
+                            speed(item["speed_kmh"]), speed(item["max_speed_kmh"]),
+                            "Yes" if item["speeding"] else None, *image_paths])
+            if item["speeding"]:
+                record = images.get("speeding", {})
+                violations.append([item["track_id"], item["plate"], item["class_name"],
+                                   speed(item["max_speed_kmh"]), item["limit_kmh"], record.get("frame_id"),
+                                   record.get("video_time"), image_paths[3], image_paths[2]])
         detail = [["Track ID", "License plate", "Frame", "Time (s)", "X", "Y", "X1", "Y1", "X2", "Y2", "Vehicle type", "Confidence"]]
         for item in tracks:
             for point in self.points(session_id, item["track_id"]):
                 detail.append([item["track_id"], item["plate"], point["frame_id"], point["video_time"],
                                point["x"], point["y"], point["x1"], point["y1"], point["x2"], point["y2"],
                                point["class_name"], point["confidence"]])
-        return write_xlsx(target, [("Vehicles", summary), ("Trajectory", detail)])
+        return write_xlsx(target, [("Vehicles", summary), ("Speeding", violations), ("Trajectory", detail)])

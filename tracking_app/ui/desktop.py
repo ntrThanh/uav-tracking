@@ -42,6 +42,8 @@ class DesktopApp:
                              for name in TIMING_STAGES}
         self._details_visible = False
         self.message = tk.StringVar(value="Select a source and start AI.")
+        self.speeding_only = tk.BooleanVar(value=False)
+        self.speed_status = tk.StringVar(value=self._speed_status_text(self.settings))
         self._session_ids: list[str] = []
         self._selected_session_id: str | None = None
         self._last_preview: bytes | None = None
@@ -56,6 +58,7 @@ class DesktopApp:
         self._rebuilding_table = False
         self._last_status = ""
         self._last_frame_count = -1
+        self._last_warning: str | None = None
         self._ticks = 0
         self._build()
         self._refresh_sessions()
@@ -80,7 +83,7 @@ class DesktopApp:
             self.inference_details_panel.place_forget()
             self.details_button.configure(text="Show details")
 
-    def _save_group(self, group: str) -> None:
+    def _save_group(self, group: str) -> bool:
         from .layout import GROUP_FIELDS, GROUP_LABELS
         try:
             values = asdict(self.settings)
@@ -90,9 +93,13 @@ class DesktopApp:
             self.settings = settings
             for key in GROUP_FIELDS[group]:
                 self.vars[key].set(str(getattr(settings, key)))
+            if group == "speed":
+                self.speed_status.set(self._speed_status_text(settings))
             self.message.set(f"{GROUP_LABELS[group]} settings saved.")
+            return True
         except Exception as exc:
             messagebox.showerror("Could not save settings", str(exc), parent=self.root)
+            return False
 
     def _reset_group(self, group: str) -> None:
         from .layout import GROUP_FIELDS, GROUP_LABELS
@@ -100,6 +107,48 @@ class DesktopApp:
         for key in GROUP_FIELDS[group]:
             self.vars[key].set(str(getattr(defaults, key)))
         self.message.set(f"{GROUP_LABELS[group]} reset to defaults. Click Save to keep these values.")
+
+    @staticmethod
+    def _speed_status_text(settings: Settings) -> str:
+        if not settings.speed_calibration:
+            return "Speed estimation is off. Click Calibrate speed to enable it."
+        from tracking_app.speed import SpeedCalibration
+        calibration = SpeedCalibration.from_json(settings.speed_calibration)
+        return (f"Speed estimation on: {calibration.width_m:g} m × {calibration.length_m:g} m zone, "
+                f"vehicles above {settings.speed_limit_kmh:g} km/h are captured.")
+
+    def _calibrate_speed(self) -> None:
+        uri, kind = self.uri.get().strip(), self.kind.get()
+        if not uri:
+            messagebox.showinfo("Speed calibration", "Select a video, RTSP URL or camera first.", parent=self.root)
+            return
+        if self.runner.snapshot()["status"] in ("starting", "running", "stopping") and kind == "usb":
+            messagebox.showinfo("Speed calibration", "Stop the session before using the camera.", parent=self.root)
+            return
+        try:
+            from .speed_calibration import SpeedCalibrationDialog, grab_frame
+            image = grab_frame(kind, uri)
+        except Exception as exc:
+            messagebox.showerror("Speed calibration", str(exc), parent=self.root)
+            return
+
+        def save(calibration) -> None:
+            self.vars["speed_calibration"].set(calibration.to_json())
+            if self._save_group("speed"):
+                self.message.set("Speed calibration saved. It applies to sessions started from now on.")
+
+        SpeedCalibrationDialog(self.root, image, self.vars["speed_calibration"].get(), save, source=(kind, uri))
+
+    def _show_speeding_snapshot(self) -> None:
+        image = self._evidence_images.get("speeding")
+        if image is None:
+            return
+        window = tk.Toplevel(self.root)
+        window.title("Speeding snapshot")
+        shown = image.copy()
+        shown.thumbnail((1400, 860))
+        window._photo = ImageTk.PhotoImage(shown, master=window)
+        tk.Label(window, image=window._photo).pack(padx=10, pady=10)
 
     def _source_mode(self) -> None:
         self.uri.set("0" if self.kind.get() == "usb" else "")
@@ -161,14 +210,17 @@ class DesktopApp:
         selected_id = selected[0] if selected else None
         if self._evidence_key and self._evidence_key[0] != session_id:
             selected_id = None
-        rows = self.store.tracks(session_id, self.search.get().upper().strip())
+        rows = self.store.tracks(session_id, self.search.get().upper().strip(), self.speeding_only.get())
         self._rebuilding_table = True
         try:
             self.table.delete(*self.table.get_children())
             for row in rows:
                 track_id = str(row["track_id"])
-                self.table.insert("", "end", iid=track_id,
-                                  values=(f"#{track_id}", row["plate"] or "-", row["class_name"],
+                speed = f"{row['max_speed_kmh']:.0f} km/h" if row["max_speed_kmh"] is not None else "-"
+                if row["speeding"]:
+                    speed += " ⚠"
+                self.table.insert("", "end", iid=track_id, tags=("speeding",) if row["speeding"] else (),
+                                  values=(f"#{track_id}", row["plate"] or "-", row["class_name"], speed,
                                           f"{row['first_time']:.1f}-{row['last_time']:.1f} s", row["points"]))
             if selected_id and self.table.exists(selected_id):
                 self.table.selection_set(selected_id)
@@ -199,7 +251,8 @@ class DesktopApp:
         self._trajectory_image = None
         self._trajectory_photo = None
         self.trajectory_info.set("")
-        for kind, empty in (("vehicle", "Select a vehicle"), ("plate", "No plate image")):
+        for kind, empty in (("vehicle", "Select a vehicle"), ("plate", "No plate image"),
+                            ("speeding", "Not speeding")):
             getattr(self, f"{kind}_evidence_label").configure(image="", text=empty)
             getattr(self, f"{kind}_evidence_info").set("")
 
@@ -225,7 +278,7 @@ class DesktopApp:
                 except OSError:
                     self.trajectory_info.set("")
             self._draw_trajectory()
-        for kind in ("vehicle", "plate"):
+        for kind in ("vehicle", "plate", "speeding"):
             record = records.get(kind)
             token = (key, record["frame_id"]) if record else (key, None)
             if self._evidence_tokens.get(kind) == token:
@@ -245,7 +298,8 @@ class DesktopApp:
             self._evidence_images.pop(kind, None)
             self._evidence_photos.pop(kind, None)
             getattr(self, f"{kind}_evidence_label").configure(
-                image="", text="No image captured" if kind == "vehicle" else "No plate detected")
+                image="", text={"vehicle": "No image captured", "plate": "No plate detected",
+                                "speeding": "Not speeding"}[kind])
             getattr(self, f"{kind}_evidence_info").set("")
 
     def _render_evidence(self, kind: str) -> None:
@@ -388,6 +442,9 @@ class DesktopApp:
         self.stop_button.configure(state="normal" if state["status"] in ("starting", "running") else "disabled")
         if state["error"]:
             self.message.set(state["error"])
+        elif state.get("warning") and state["warning"] != self._last_warning:
+            self.message.set(state["warning"])
+        self._last_warning = state.get("warning")
         if state["frames"] != self._last_frame_count:
             self._last_frame_count = state["frames"]
             with self.runner.lock:
@@ -404,8 +461,19 @@ class DesktopApp:
             self._refresh_sessions()
         self.root.after(500, self._poll)
 
+    CLOSE_TIMEOUT_S = 10.0
+
     def _close(self) -> None:
+        # Let the session thread flush buffered points and evidence and mark the session
+        # finished; destroying the window first would kill it mid-write.
         self.runner.stop()
+        if self.runner.snapshot()["status"] in ("starting", "running", "stopping"):
+            self.message.set("Saving the current session before closing...")
+            self.root.config(cursor="watch")
+            self.root.update_idletasks()
+            if not self.runner.join(self.CLOSE_TIMEOUT_S):
+                print("Session did not stop within "
+                      f"{self.CLOSE_TIMEOUT_S:g} s; closing anyway, it may be left unfinished.")
         self.root.destroy()
 
 

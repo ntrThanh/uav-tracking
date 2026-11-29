@@ -69,73 +69,85 @@ class OnnxDetector(BaseDetector):
         image = frame.image
         scale = min(width / image.shape[1], height / image.shape[0])
         scaled_w, scaled_h = round(image.shape[1] * scale), round(image.shape[0] * scale)
-        resized = cv2.resize(image, (scaled_w, scaled_h))
+        resized = cv2.resize(image, (scaled_w, scaled_h), interpolation=cv2.INTER_LINEAR)
         pad_x, pad_y = (width - scaled_w) // 2, (height - scaled_h) // 2
-        canvas = np.full((height, width, 3), 114, dtype=np.uint8)
-        canvas[pad_y:pad_y + scaled_h, pad_x:pad_x + scaled_w] = resized
+        canvas = cv2.copyMakeBorder(resized, pad_y, height - scaled_h - pad_y, pad_x, width - scaled_w - pad_x,
+                                    cv2.BORDER_CONSTANT, value=(114, 114, 114))
         self._transform = (scale, pad_x, pad_y)
-        return np.ascontiguousarray(canvas[:, :, ::-1].transpose(2, 0, 1)[None], dtype=np.float32) / 255.0
+        # One pass for BGR->RGB, HWC->NCHW, float32 and /255.
+        return cv2.dnn.blobFromImage(canvas, 1 / 255.0, swapRB=True)
 
     def predict(self, input_data: np.ndarray) -> list[np.ndarray]:
         return self.session.run(None, {self.input_name: input_data})
 
-    def _original(self, box: np.ndarray, frame: Frame) -> tuple[float, float, float, float]:
+    def _original(self, boxes: np.ndarray, frame: Frame) -> np.ndarray:
+        """Map (N, 4) letterbox xyxy boxes to clipped original-image coordinates."""
         scale, pad_x, pad_y = self._transform
-        x1, y1, x2, y2 = box
-        return (float(np.clip((x1 - pad_x) / scale, 0, frame.meta.original_width)),
-                float(np.clip((y1 - pad_y) / scale, 0, frame.meta.original_height)),
-                float(np.clip((x2 - pad_x) / scale, 0, frame.meta.original_width)),
-                float(np.clip((y2 - pad_y) / scale, 0, frame.meta.original_height)))
+        boxes = (boxes - np.array([pad_x, pad_y, pad_x, pad_y], np.float32)) / scale
+        np.clip(boxes[:, 0::2], 0, frame.meta.original_width, out=boxes[:, 0::2])
+        np.clip(boxes[:, 1::2], 0, frame.meta.original_height, out=boxes[:, 1::2])
+        return boxes
+
+    def _nms(self, boxes: np.ndarray, scores: np.ndarray, class_ids: np.ndarray, threshold: float) -> np.ndarray:
+        """Indices kept by NMS. Class-wise NMS offsets each class so boxes of different classes never overlap."""
+        if not len(boxes):
+            return np.zeros(0, dtype=int)
+        iou = float(self.model.postprocess.get("iou", 0.7))
+        offsets = 0.0 if self.model.postprocess.get("agnostic_nms") else class_ids[:, None] * 8192.0
+        shifted = boxes + offsets
+        rectangles = np.column_stack((shifted[:, :2], shifted[:, 2:] - shifted[:, :2])).tolist()
+        kept = cv2.dnn.NMSBoxes(rectangles, scores.tolist(), threshold, iou)
+        return np.asarray(kept, dtype=int).reshape(-1)
 
     def postprocess(self, raw: list[np.ndarray], frame: Frame) -> DetectionResult:
         if not raw:
             raise ValueError("ONNX model returned no outputs")
         format_name = self.model.postprocess.get("format", "decoded_nx6")
         threshold = float(self.model.postprocess.get("conf", 0.25))
-        detections = []
+        keep_classes = self.model.postprocess.get("keep_classes")
         if format_name == "decoded_nx6":
-            rows = np.asarray(raw[0]).reshape(-1, 6)
-            for x1, y1, x2, y2, conf, cls in rows:
-                if conf < threshold:
-                    continue
-                class_id = int(cls)
-                if class_id != cls or class_id not in self.model.classes:
-                    raise ValueError(f"unmapped ONNX class: {cls}")
-                box = self._original(np.array([x1, y1, x2, y2]), frame)
-                if box[2] > box[0] and box[3] > box[1]:
-                    detections.append(Detection(box, float(conf), class_id,
-                                                self.model.classes[class_id], self.model.model_id))
+            rows = np.asarray(raw[0], dtype=np.float32).reshape(-1, 6)
+            rows = rows[rows[:, 4] >= threshold]
+            class_ids = rows[:, 5].astype(int)
+            unmapped = [c for c, original in zip(class_ids, rows[:, 5]) if c != original or c not in self.model.classes]
+            if unmapped:
+                raise ValueError(f"unmapped ONNX class: {unmapped[0]}")
+            boxes, scores = self._original(rows[:, :4].copy(), frame), rows[:, 4]
+            keep = np.arange(len(rows))
         elif format_name == "ultralytics_yolo":
             output = np.asarray(raw[0])
             if output.ndim != 3 or output.shape[0] != 1:
                 raise ValueError("expected YOLO output (1,4+classes,N)")
-            output = output[0].T
-            if output.shape[1] != 4 + len(self.model.classes):
+            output = output[0]
+            if output.shape[0] != 4 + len(self.model.classes):
                 raise ValueError("YOLO output class count differs from model metadata")
-            native_ids = sorted(self.model.classes)
-            candidates = []
-            for row in output:
-                cls_index = int(np.argmax(row[4:]))
-                conf = float(row[4 + cls_index])
-                if conf < threshold:
-                    continue
-                x, y, w, h = row[:4]
-                box = self._original(np.array([x - w/2, y - h/2, x + w/2, y + h/2]), frame)
-                if box[2] > box[0] and box[3] > box[1]:
-                    candidates.append((box, conf, native_ids[cls_index]))
-            # Class-wise NMS; OpenCV returns kept positions for xywh rectangles.
-            for cls in native_ids:
-                group = [(box, score) for box, score, label in candidates if label == cls]
-                if not group:
-                    continue
-                rectangles = [[b[0], b[1], b[2]-b[0], b[3]-b[1]] for b, _ in group]
-                indices = cv2.dnn.NMSBoxes(rectangles, [s for _, s in group], threshold,
-                                           float(self.model.postprocess.get("iou", 0.7)))
-                for index in np.asarray(indices).reshape(-1):
-                    box, score = group[int(index)]
-                    detections.append(Detection(box, score, cls, self.model.classes[cls], self.model.model_id))
+            native_ids = np.array(sorted(self.model.classes))
+            class_scores = output[4:]
+            if keep_classes is not None:
+                # Filter before NMS so a dropped class cannot suppress a kept one.
+                allowed = np.isin(native_ids, list(keep_classes))
+                class_scores = np.where(allowed[:, None], class_scores, 0)
+            cls_index = class_scores.argmax(axis=0)
+            scores = class_scores[cls_index, np.arange(class_scores.shape[1])]
+            candidates = scores >= threshold
+            xywh = output[:4, candidates].T
+            scores, class_ids = scores[candidates], native_ids[cls_index[candidates]]
+            boxes = np.concatenate((xywh[:, :2] - xywh[:, 2:] / 2, xywh[:, :2] + xywh[:, 2:] / 2), axis=1)
+            boxes = self._original(boxes, frame)
+            valid = (boxes[:, 2] > boxes[:, 0]) & (boxes[:, 3] > boxes[:, 1])
+            boxes, scores, class_ids = boxes[valid], scores[valid], class_ids[valid]
+            keep = self._nms(boxes, scores, class_ids, threshold)
         else:
             raise ValueError(f"unknown ONNX output format: {format_name}")
+        detections = []
+        for index in keep:
+            box, class_id = boxes[index], int(class_ids[index])
+            if box[2] <= box[0] or box[3] <= box[1]:
+                continue
+            if keep_classes is not None and class_id not in keep_classes:
+                continue
+            detections.append(Detection(tuple(float(v) for v in box), float(scores[index]), class_id,
+                                        self.model.classes[class_id], self.model.model_id))
         return DetectionResult(frame.meta, tuple(detections), self.model.model_id)
 
     def close(self) -> None:

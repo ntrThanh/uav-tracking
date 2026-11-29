@@ -24,14 +24,21 @@ class Settings:
     tracker_backend: str = "engine"
     tracker: str = "bytetrack"
     device: str = "auto"
-    confidence: float = 0.35
+    # Low on purpose: ByteTrack-style trackers recover occluded vehicles from boxes between
+    # their low threshold and track_threshold. New tracks still need track_threshold.
+    confidence: float = 0.1
     plate_confidence: float = 0.25
     iou: float = 0.6
     plate_iou: float = 0.6
     track_threshold: float = 0.35
-    frame_rate: int = 30
+    frame_rate: int = 0  # 0 = source FPS divided by stride
     stride: int = 1
     plate_interval: int = 5
+    plate_max_per_frame: int = 4
+    plate_min_vehicle_size: int = 32
+    plate_settle_reads: int = 3
+    plate_margin: float = 0.1
+    plate_format: str = "vn"
     ocr_backend: str = "paddle_onnx_direct"
     ocr_model_name: str = "latin_PP-OCRv5_mobile_rec"
     ocr_detection_model_name: str = "PP-OCRv5_mobile_det"
@@ -46,6 +53,9 @@ class Settings:
     ocr_box_threshold: float = 0.6
     ocr_unclip_ratio: float = 1.5
     preview_width: int = 960
+    # Empty = speed estimation off. JSON written by the calibration dialog (see speed/estimator.py).
+    speed_calibration: str = ""
+    speed_limit_kmh: float = 60.0
 
     @classmethod
     def from_dict(cls, raw: dict) -> "Settings":
@@ -55,6 +65,7 @@ class Settings:
         from .plate import available_backends as plate_backends
         from .tracking import available_backends as tracker_backends
         from .ocr import available_backends as ocr_backends
+        from .ocr.plate_format import available_formats
         from .ocr.preprocess import available_preprocessors
 
         if not isinstance(raw, dict) or set(raw) - set(cls.__dataclass_fields__):
@@ -108,10 +119,13 @@ class Settings:
                 raise ValueError(f"{key} must be in the range (0, 1]")
         if values["ocr_preprocess_mode"] not in available_preprocessors():
             raise ValueError("Unsupported OCR preprocessing mode")
+        if values["plate_format"] not in available_formats():
+            raise ValueError("Unsupported plate format")
         for key, minimum, maximum in (("ocr_upscale", 1.0, 4.0),
                                        ("ocr_clahe_clip", 1.0, 8.0),
                                        ("ocr_sharpen", 0.0, 2.0),
-                                       ("ocr_unclip_ratio", 1.0, 3.0)):
+                                       ("ocr_unclip_ratio", 1.0, 3.0),
+                                       ("plate_margin", 0.0, 0.5)):
             values[key] = float(values[key])
             if not minimum <= values[key] <= maximum:
                 raise ValueError(f"{key} must be between {minimum} and {maximum}")
@@ -119,10 +133,21 @@ class Settings:
             values[key] = float(values[key])
             if not 0 < values[key] <= 1:
                 raise ValueError(f"{key} must be in the range (0, 1]")
-        for key in ("stride", "plate_interval", "preview_width", "frame_rate"):
+        for key in ("stride", "plate_interval", "preview_width", "plate_max_per_frame"):
             values[key] = int(values[key])
             if values[key] < 1:
                 raise ValueError(f"{key} must be greater than 0")
+        for key in ("frame_rate", "plate_min_vehicle_size", "plate_settle_reads"):
+            values[key] = int(values[key])
+            if values[key] < 0:
+                raise ValueError(f"{key} must be 0 or greater")
+        values["speed_calibration"] = str(values["speed_calibration"]).strip()
+        if values["speed_calibration"]:
+            from .speed import SpeedCalibration
+            values["speed_calibration"] = SpeedCalibration.from_json(values["speed_calibration"]).to_json()
+        values["speed_limit_kmh"] = float(values["speed_limit_kmh"])
+        if not 1 <= values["speed_limit_kmh"] <= 300:
+            raise ValueError("speed_limit_kmh must be between 1 and 300")
         if values["preview_width"] > 1920:
             raise ValueError("preview_width must be at most 1920")
         return cls(**values)

@@ -97,7 +97,8 @@
       "postprocess": {
         "format": "ultralytics_yolo",
         "conf": 0.35,
-        "iou": 0.6
+        "iou": 0.6,
+        "agnostic_nms": true
       }
     },
     {
@@ -127,7 +128,8 @@
       "postprocess": {
         "format": "ultralytics_yolo",
         "conf": 0.35,
-        "iou": 0.6
+        "iou": 0.6,
+        "agnostic_nms": true
       }
     },
     {

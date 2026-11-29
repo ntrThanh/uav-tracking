@@ -17,7 +17,7 @@ def main() -> None:
         if not source.is_file():
             raise FileNotFoundError(source)
         output = Path(YOLO(str(source)).export(format="onnx", imgsz=640,
-                                               dynamic=False, simplify=False, opset=17))
+                                               dynamic=False, simplify=True, opset=17))
         print(f"{source.name} -> {output}")
 
 

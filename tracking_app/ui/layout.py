@@ -10,6 +10,7 @@ from tracking_app.engine.trackers import available_trackers
 
 from tracking_app.config import CATALOG
 from tracking_app.ocr import available_backends as ocr_backends
+from tracking_app.ocr.plate_format import available_formats
 from tracking_app.ocr.preprocess import available_preprocessors
 from tracking_app.plate import available_backends as plate_backends
 from tracking_app.tracking import available_backends as tracker_backends
@@ -35,13 +36,16 @@ DETECTION_FIELDS = (
     ("plate_confidence", "Plate confidence threshold"),
     ("plate_iou", "Plate IoU threshold"),
     ("plate_interval", "Detect plates every N frames"),
+    ("plate_max_per_frame", "Max vehicles per plate pass"),
+    ("plate_min_vehicle_size", "Min vehicle size for plates (px)"),
+    ("plate_settle_reads", "Stop after N matching plate reads (0 = never)"),
     ("device", "Compute device"),
 )
 TRACKING_FIELDS = (
     ("tracker_backend", "Tracking backend"),
     ("tracker", "Tracking algorithm"),
     ("track_threshold", "Tracker threshold"),
-    ("frame_rate", "Tracker frame rate"),
+    ("frame_rate", "Tracker frame rate (0 = auto)"),
     ("stride", "Process every Nth frame"),
 )
 OCR_FIELDS = (
@@ -51,8 +55,10 @@ OCR_FIELDS = (
     ("ocr_detection_dir", "Text detection ONNX directory"),
     ("ocr_model_dir", "Text recognition ONNX directory"),
     ("ocr_confidence", "OCR confidence threshold"),
+    ("plate_format", "Plate format correction"),
 )
 OCR_PREPROCESS_FIELDS = (
+    ("plate_margin", "Plate crop margin (0-0.5)"),
     ("ocr_upscale", "Plate image resize factor (1-4)"),
     ("ocr_preprocess_mode", "Contrast mode"),
     ("ocr_clahe_clip", "CLAHE contrast limit"),
@@ -64,6 +70,10 @@ OCR_DETECTION_FIELDS = (
     ("ocr_unclip_ratio", "Text box expansion ratio"),
 )
 DISPLAY_FIELDS = (("preview_width", "Preview width"),)
+SPEED_FIELDS = (
+    ("speed_limit_kmh", "Speed limit (km/h)"),
+    ("speed_calibration", "Calibration (use Calibrate speed on Live monitor; empty = off)"),
+)
 
 SETTINGS_GROUPS = (
     ("detection", "Detection", DETECTION_FIELDS, 0),
@@ -71,6 +81,7 @@ SETTINGS_GROUPS = (
     ("preprocess", "Plate image preprocessing", OCR_PREPROCESS_FIELDS, 0),
     ("tracking", "Tracking", TRACKING_FIELDS, 1),
     ("text_detection", "Direct ONNX text detection", OCR_DETECTION_FIELDS, 1),
+    ("speed", "Speed estimation", SPEED_FIELDS, 1),
     ("display", "Display", DISPLAY_FIELDS, 1),
 )
 GROUP_FIELDS = {group: tuple(key for key, _ in fields) for group, _, fields, _ in SETTINGS_GROUPS}
@@ -234,7 +245,7 @@ def _live_page(app, page) -> None:
             row=0, column=column, sticky="w", padx=(0, 12) if column < 3 else 0, pady=(0, 3))
     stages = (("vehicle_detection", "Vehicle detection"), ("tracking", "Tracking"),
               ("plate_detection", "Plate detection"), ("ocr", "OCR"),
-              ("other", "Other pipeline work"))
+              ("speed", "Speed estimation"), ("other", "Other pipeline work"))
     for row, (name, title) in enumerate(stages, start=1):
         _text(details, title, size=9).grid(row=row, column=0, sticky="w", pady=1)
         for column, field in enumerate(("last", "average", "calls"), start=1):
@@ -254,12 +265,16 @@ def _live_page(app, page) -> None:
     app.uri_entry.grid(row=1, column=1, sticky="ew", padx=(0, 10))
     app.browse_button = ttk.Button(controls, text="Browse video", command=app._browse)
     app.browse_button.grid(row=1, column=2, sticky="ew", padx=(0, 18))
+    ttk.Button(controls, text="Calibrate speed", command=app._calibrate_speed).grid(
+        row=1, column=3, sticky="ew", padx=(0, 18))
     app.start_button = ttk.Button(controls, text="Start AI", style="Primary.TButton", command=app._start)
-    app.start_button.grid(row=1, column=3, sticky="ew", padx=(0, 8))
+    app.start_button.grid(row=1, column=4, sticky="ew", padx=(0, 8))
     app.stop_button = ttk.Button(controls, text="Stop", command=app._stop, state="disabled")
-    app.stop_button.grid(row=1, column=4, sticky="ew")
+    app.stop_button.grid(row=1, column=5, sticky="ew")
     app.source_hint = ttk.Label(controls, text="Select a video file on this computer", style="Muted.TLabel")
-    app.source_hint.grid(row=2, column=0, columnspan=5, sticky="w", pady=(10, 0))
+    app.source_hint.grid(row=2, column=0, columnspan=6, sticky="w", pady=(10, 0))
+    tk.Label(controls, textvariable=app.speed_status, bg=WHITE, fg=MUTED, font=(FONT_FAMILY, 10),
+             anchor="w").grid(row=3, column=0, columnspan=6, sticky="w", pady=(4, 0))
 
 
 def _history_page(app, page) -> None:
@@ -278,25 +293,30 @@ def _history_page(app, page) -> None:
     filters.grid(row=1, column=0, sticky="ew", pady=(0, 16))
     filters.columnconfigure(0, weight=2)
     filters.columnconfigure(1, weight=1)
+    ttk.Checkbutton(filters, text="Speeding only", variable=app.speeding_only,
+                    command=app._refresh_tracks).grid(row=0, column=2, sticky="e", padx=(12, 0))
     app.session_box = ttk.Combobox(filters, textvariable=app.session, state="readonly")
     app.session_box.grid(row=0, column=0, sticky="ew", padx=(0, 12))
     app.session_box.bind("<<ComboboxSelected>>", app._session_changed)
     search_entry = ttk.Entry(filters, textvariable=app.search)
     search_entry.grid(row=0, column=1, sticky="ew")
     app.search.trace_add("write", lambda *_: app._refresh_tracks())
-    columns = ("track", "plate", "class", "time", "points")
+    columns = ("track", "plate", "class", "speed", "time", "points")
     app.table = ttk.Treeview(panel, columns=columns, show="headings", height=6)
     for key, title, width in (("track", "Track", 85), ("plate", "License plate", 160),
-                              ("class", "Vehicle type", 120), ("time", "Time", 170), ("points", "Points", 75)):
+                              ("class", "Vehicle type", 120), ("speed", "Max speed", 120),
+                              ("time", "Time", 170), ("points", "Points", 75)):
         app.table.heading(key, text=title)
         app.table.column(key, width=width, stretch=key in ("plate", "time"))
+    app.table.tag_configure("speeding", foreground="#B42318")
     app.table.grid(row=2, column=0, sticky="nsew")
     app.table.bind("<<TreeviewSelect>>", lambda _e: app._select_track())
     details = tk.Frame(panel, bg=WHITE)
     details.grid(row=3, column=0, sticky="ew", pady=(22, 0))
-    for column, weight in enumerate((2, 1, 1)):
-        details.columnconfigure(column, weight=weight, minsize=190)
-    for column, title in enumerate(("Trajectory on last frame", "Vehicle evidence", "Plate evidence")):
+    for column, weight in enumerate((2, 1, 1, 2)):
+        details.columnconfigure(column, weight=weight, minsize=170)
+    for column, title in enumerate(("Trajectory on last frame", "Vehicle evidence", "Plate evidence",
+                                    "Speeding snapshot")):
         _text(details, title, size=12, weight="bold").grid(row=0, column=column, sticky="w", pady=(0, 10))
     app.path_canvas = tk.Canvas(details, height=220, bg="#F7FAF8", highlightbackground=LINE, highlightthickness=1)
     app.path_canvas.grid(row=1, column=0, sticky="nsew", padx=(0, 12))
@@ -304,9 +324,10 @@ def _history_page(app, page) -> None:
     app.trajectory_info = tk.StringVar(value="")
     tk.Label(details, textvariable=app.trajectory_info, bg=WHITE, fg=MUTED,
              font=(FONT_FAMILY, 10), anchor="w").grid(row=2, column=0, sticky="ew", pady=(7, 0))
-    for column, kind, empty in ((1, "vehicle", "Select a vehicle"), (2, "plate", "No plate image")):
+    for column, kind, empty in ((1, "vehicle", "Select a vehicle"), (2, "plate", "No plate image"),
+                                (3, "speeding", "Not speeding")):
         holder = tk.Frame(details, height=220, bg="#F7FAF8", highlightbackground=LINE, highlightthickness=1)
-        holder.grid(row=1, column=column, sticky="nsew", padx=(0, 12) if column == 1 else 0)
+        holder.grid(row=1, column=column, sticky="nsew", padx=(0, 12) if column < 3 else 0)
         holder.grid_propagate(False)
         label = tk.Label(holder, text=empty, bg="#F7FAF8", fg=MUTED, font=(FONT_FAMILY, 11))
         label.pack(fill="both", expand=True)
@@ -314,6 +335,9 @@ def _history_page(app, page) -> None:
         if kind == "plate":
             label.configure(cursor="hand2")
             label.bind("<Button-1>", lambda _event: app._show_plate_preprocessing())
+        if kind == "speeding":
+            label.configure(cursor="hand2")
+            label.bind("<Button-1>", lambda _event: app._show_speeding_snapshot())
         setattr(app, f"{kind}_evidence_label", label)
         info = tk.StringVar(value="")
         setattr(app, f"{kind}_evidence_info", info)
@@ -347,6 +371,7 @@ def _settings_page(app, page) -> None:
         "device": ("auto", "cpu", "cuda"),
         "ocr_backend": ocr_backends(),
         "ocr_preprocess_mode": available_preprocessors(),
+        "plate_format": available_formats(),
     }
     columns = []
     for column in range(2):

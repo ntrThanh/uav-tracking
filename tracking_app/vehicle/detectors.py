@@ -55,10 +55,11 @@ def _engine(settings: Settings) -> VehicleDetector:
     catalog = ModelRegistry.from_json(CATALOG)
     model = catalog.get(settings.vehicle_model)
     registry = ModelRegistry(catalog.base_dir)
-    registry.register(replace(model, postprocess={**model.postprocess,
+    names = {name.strip().lower() for name in settings.vehicle_classes.split(",") if name.strip()}
+    keep = sorted(class_id for class_id, name in model.classes.items() if name.lower() in names)
+    registry.register(replace(model, postprocess={**model.postprocess, "keep_classes": keep,
                                                   "conf": settings.confidence, "iou": settings.iou}))
     detector = build_detector(settings.vehicle_model, registry, settings.device)
-    names = {name.strip().lower() for name in settings.vehicle_classes.split(",") if name.strip()}
     return FilteredVehicleDetector(detector, names)
 
 

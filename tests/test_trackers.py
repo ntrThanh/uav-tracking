@@ -28,7 +28,14 @@ class FakeEncoder:
         return features / np.linalg.norm(features, axis=1, keepdims=True)
 
 
+# Optional third-party trackers wrapped by the *_lib algorithms; tests skip without them.
+LIB_MODULES = {"sort_lib": ("sort_tracker",), "deepsort_lib": ("deep_sort_realtime",),
+               "bytetrack_lib": ("boxmot",), "ocsort_lib": ("boxmot",), "botsort_lib": ("boxmot", "torch")}
+
+
 def make(name, **overrides):
+    for module in LIB_MODULES.get(name, ()):
+        pytest.importorskip(module)
     return Tracker(name, load_config(name, **overrides), encoder=FakeEncoder())
 
 

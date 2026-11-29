@@ -38,7 +38,8 @@ def create_tracker(settings: Settings) -> VehicleTracker:
 
 def _engine(settings: Settings) -> VehicleTracker:
     model = ModelRegistry.from_json(CATALOG).get(settings.vehicle_model)
-    return TrackerAdapter(settings.tracker, model.classes, frame_rate=settings.frame_rate,
+    # frame_rate 0 means auto; SessionRunner resolves it from the source, other callers get 30.
+    return TrackerAdapter(settings.tracker, model.classes, frame_rate=settings.frame_rate or 30,
                           det_thresh=settings.track_threshold)
 
 
