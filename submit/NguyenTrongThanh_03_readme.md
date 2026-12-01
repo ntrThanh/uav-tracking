@@ -15,16 +15,17 @@
 | `NguyenTrongThanh_03_presentation.pdf` | Slide trình chiếu (PDF) |
 | `NguyenTrongThanh_03_presentation.pptx` | Slide trình chiếu (PowerPoint) |
 | `NguyenTrongThanh_03_readme.md` | Tệp hướng dẫn này |
+| `NguyenTrongThanh_03_readme.docx` | Bản Word của tệp hướng dẫn, trình bày theo mẫu báo cáo phân công |
 
 ---
 
 ## 1. Thành viên nhóm
 
-| STT | Họ và tên | MSSV | Vai trò | Phần việc phụ trách |
-|---:|---|---|---|---|
-| 1 | Nguyễn Trọng Thành | 23001934 | Nhóm trưởng | *(Sẽ bổ sung sau)* |
-| 2 | Đinh Bá Thi | 23001942 | Thành viên | *(Sẽ bổ sung sau)* |
-| 3 | Đinh Quang Tiến | 23001943 | Thành viên | *(Sẽ bổ sung sau)* |
+| STT | Họ và tên | MSSV | Vai trò | Phần việc phụ trách | Nhận xét |
+|---:|---|---|---|---|---|
+| 1 | Nguyễn Trọng Thành | 23001934 | Nhóm trưởng | Thu thập, xây dựng tập dữ liệu; thực nghiệm, đánh giá và tinh chỉnh mô hình RF-DETR; thực hiện báo cáo và slide. | Hoàn thành đầy đủ công việc được giao — **Tốt**. |
+| 2 | Đinh Bá Thi | 23001942 | Thành viên | Xây dựng tập dữ liệu; thực nghiệm, đánh giá mô hình YOLO11; thực hiện báo cáo. | Chưa hoàn thành đầy đủ công việc được giao, thiếu tính chủ động trong công việc — **Khá**. |
+| 3 | Đinh Quang Tiến | 23001943 | Thành viên | Thu thập, xây dựng tập dữ liệu; thực nghiệm, đánh giá và tinh chỉnh mô hình Faster R-CNN; thực hiện báo cáo và slide. | Hoàn thành đầy đủ công việc được giao — **Tốt**. |
 
 ---
 
