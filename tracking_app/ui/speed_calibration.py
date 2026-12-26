@@ -43,13 +43,13 @@ def grab_frame(kind: str, uri: str, seconds: float = 1.0) -> np.ndarray:
         cap = open_rtsp_capture(uri)
     try:
         if not cap.isOpened():
-            raise OSError("Could not open the selected source")
+            raise OSError("Không thể mở nguồn đã chọn.")
         ok, image = cap.read()
         if not ok or image is None:
             cap.set(cv2.CAP_PROP_POS_FRAMES, 0)
             ok, image = cap.read()
         if not ok or image is None:
-            raise OSError("Could not read a frame from the selected source")
+            raise OSError("Không đọc được khung hình từ nguồn đã chọn.")
         return image
     finally:
         cap.release()
@@ -79,34 +79,35 @@ class SpeedCalibrationDialog:
                 pass
 
         self.window = tk.Toplevel(root)
-        self.window.title("Speed calibration")
-        self.window.geometry("1180x820")
-        self.window.minsize(760, 560)
+        self.window.title("Hiệu chỉnh tốc độ")
+        width = min(1180, root.winfo_screenwidth() - 48)
+        self.window.geometry(f"{width}x{min(800, root.winfo_screenheight() - 112)}")
+        self.window.minsize(940, 560)
+        self.window.configure(bg="white")
         self.window.transient(root)
         heading = ttk.Frame(self.window, padding=(20, 16, 20, 8))
         heading.pack(fill="x")
-        ttk.Label(heading, text="Speed calibration", style="Section.TLabel").pack(anchor="w")
-        for line in ("Click the 4 corners of a rectangle on the road surface, in order around it: "
-                     "1 → 2 across the road, 2 → 3 along the direction of travel.",
-                     "Use markings whose real size you know: lane width, stop lines, dashed lane lines, crosswalks. "
-                     "Speeds are measured only while a vehicle's bottom edge is inside this area.",
-                     "Right-click removes the last point. Check the top view: markings should look straight "
-                     "and keep their real proportions."):
-            ttk.Label(heading, text=line, style="Muted.TLabel", wraplength=1100).pack(anchor="w", pady=(4, 0))
+        ttk.Label(heading, text="Hiệu chỉnh tốc độ", style="Section.TLabel").pack(anchor="w")
+        for line in ("Chọn lần lượt 4 góc của một hình chữ nhật trên mặt đường. Đoạn 1 → 2 ngang đường, "
+                     "đoạn 2 → 3 theo hướng xe chạy.",
+                     "Dùng vạch kẻ đường có kích thước thực đã biết. Chỉ đo tốc độ khi điểm giữa cạnh dưới "
+                     "của khung xe nằm trong vùng này.",
+                     "Nhấp chuột phải để bỏ điểm cuối. Dùng nút Nhìn từ trên để kiểm tra tỉ lệ các vạch."):
+            ttk.Label(heading, text=line, style="Muted.TLabel", wraplength=width - 48).pack(anchor="w", pady=(4, 0))
 
         form = ttk.Frame(self.window, padding=(20, 4))
         form.pack(fill="x")
-        ttk.Label(form, text="Width 1 → 2 (m)").pack(side="left")
+        ttk.Label(form, text="Rộng 1 → 2 (m)").pack(side="left")
         ttk.Entry(form, textvariable=self.width_m, width=8).pack(side="left", padx=(8, 18))
-        ttk.Label(form, text="Length 2 → 3 (m)").pack(side="left")
+        ttk.Label(form, text="Dài 2 → 3 (m)").pack(side="left")
         ttk.Entry(form, textvariable=self.length_m, width=8).pack(side="left", padx=(8, 18))
-        ttk.Button(form, text="Clear points", command=self._clear).pack(side="left")
-        ttk.Button(form, text="Top view", command=self._top_view).pack(side="left", padx=(8, 0))
-        ttk.Button(form, text="Save", style="Primary.TButton", command=self._save).pack(side="right")
-        ttk.Button(form, text="Cancel", command=self.window.destroy).pack(side="right", padx=(0, 8))
+        ttk.Button(form, text="Xóa điểm", command=self._clear).pack(side="left")
+        ttk.Button(form, text="Nhìn từ trên", command=self._top_view).pack(side="left", padx=(8, 0))
+        ttk.Button(form, text="Lưu", style="Primary.TButton", command=self._save).pack(side="right")
+        ttk.Button(form, text="Hủy", command=self.window.destroy).pack(side="right", padx=(0, 8))
         self._build_frame_picker()
 
-        self.canvas = tk.Canvas(self.window, bg="#101C18", highlightthickness=0, cursor="crosshair")
+        self.canvas = tk.Canvas(self.window, bg="#0B1323", highlightthickness=0, cursor="crosshair")
         self.canvas.pack(fill="both", expand=True, padx=20, pady=(8, 20))
         self.canvas.bind("<Configure>", lambda _e: self._draw())
         self.canvas.bind("<Button-1>", self._click)
@@ -124,8 +125,8 @@ class SpeedCalibrationDialog:
         row = ttk.Frame(self.window, padding=(20, 6, 20, 0))
         row.pack(fill="x")
         if kind != "video":
-            ttk.Button(row, text="Grab new frame", command=lambda: self._load_frame(0.0)).pack(side="left")
-            ttk.Label(row, text="Take a fresh frame, e.g. when the road is empty and markings are visible.",
+            ttk.Button(row, text="Lấy khung hình mới", command=lambda: self._load_frame(0.0)).pack(side="left")
+            ttk.Label(row, text="Lấy ảnh lúc đường vắng để thấy rõ vạch kẻ đường.",
                       style="Muted.TLabel").pack(side="left", padx=(10, 0))
             return
         duration = video_duration(uri)
@@ -133,7 +134,7 @@ class SpeedCalibrationDialog:
             return
         self.frame_time = tk.DoubleVar(value=min(1.0, duration))
         self.frame_label = tk.StringVar()
-        ttk.Label(row, text="Frame at").pack(side="left")
+        ttk.Label(row, text="Thời điểm").pack(side="left")
         ttk.Button(row, text="◀ 1 s", width=6,
                    command=lambda: self._step_frame(-1.0, duration)).pack(side="left", padx=(8, 4))
         scale = ttk.Scale(row, from_=0.0, to=duration, variable=self.frame_time,
@@ -158,7 +159,7 @@ class SpeedCalibrationDialog:
         try:
             image = grab_frame(kind, uri, seconds)
         except Exception as exc:
-            messagebox.showerror("Speed calibration", str(exc), parent=self.window)
+            messagebox.showerror("Hiệu chỉnh tốc độ", str(exc), parent=self.window)
             return
         # Points are pixels, so they stay valid on another frame of the same size.
         if image.shape[:2] != self.image.shape[:2]:
@@ -209,11 +210,11 @@ class SpeedCalibrationDialog:
 
     def _calibration(self) -> SpeedCalibration:
         if len(self.points) != 4:
-            raise ValueError("Click all 4 points first")
+            raise ValueError("Chọn đủ 4 điểm trên ảnh trước.")
         try:
             width, length = float(self.width_m.get()), float(self.length_m.get())
         except ValueError as exc:
-            raise ValueError("Width and length must be numbers in meters") from exc
+            raise ValueError("Nhập chiều rộng và chiều dài bằng số, đơn vị mét.") from exc
         h, w = self.image.shape[:2]
         # The points are pixels of this frame; the runner refuses sources of another size.
         return SpeedCalibration(tuple(self.points), width, length, (w, h))
@@ -222,7 +223,7 @@ class SpeedCalibrationDialog:
         try:
             calibration = self._calibration()
         except ValueError as exc:
-            messagebox.showerror("Speed calibration", str(exc), parent=self.window)
+            messagebox.showerror("Hiệu chỉnh tốc độ", str(exc), parent=self.window)
             return
         # Rectify the zone plus a margin at 40 px per meter, so markings can be checked by eye.
         margin, ppm = 2.0, 40.0
@@ -234,11 +235,11 @@ class SpeedCalibrationDialog:
         corners = (np.array([[0, 0], [w, 0], [w, l], [0, l]]) + margin) * scale
         cv2.polylines(top, [corners.astype(np.int32)], True, (63, 210, 255), 2, cv2.LINE_AA)
         window = tk.Toplevel(self.window)
-        window.title(f"Top view — {w:g} m × {l:g} m")
+        window.title(f"Nhìn từ trên — {w:g} m × {l:g} m")
         self._top_photo = ImageTk.PhotoImage(Image.fromarray(cv2.cvtColor(top, cv2.COLOR_BGR2RGB)), master=window)
         tk.Label(window, image=self._top_photo).pack(padx=10, pady=10)
-        ttk.Label(window, text="Yellow outline: the measurement zone, with 2 m of road around it. Lane lines "
-                               "should look parallel and keep their real spacing.",
+        ttk.Label(window, text="Viền vàng bao quanh vùng đo, bên ngoài là 2 m đường. Các vạch kẻ đường cần "
+                               "song song và cách đều như thực tế.",
                   style="Muted.TLabel").pack(pady=(0, 10))
 
     def _save(self) -> None:
@@ -246,4 +247,4 @@ class SpeedCalibrationDialog:
             self.on_save(self._calibration())
             self.window.destroy()
         except ValueError as exc:
-            messagebox.showerror("Speed calibration", str(exc), parent=self.window)
+            messagebox.showerror("Hiệu chỉnh tốc độ", str(exc), parent=self.window)
