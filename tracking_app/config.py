@@ -12,15 +12,18 @@ CATALOG = ROOT / "tracking_app/models.json"
 DATA_DIR = ROOT / "outputs/tracking_app"
 SETTINGS = DATA_DIR / "settings.json"
 OCR_MODELS = ROOT / "tracking_app/models/ocr"
+CCTV_MODELS = {"coco_yolo11m_onnx": "YOLO11m", "coco_fasterrcnn_r50_v2_onnx": "Faster R-CNN",
+               "coco_rfdetr_medium_onnx": "RF-DETR Medium"}
+CCTV_TRACKERS = {"bytetrack": "ByteTrack", "deepsort": "DeepSORT"}
 
 
 @dataclass(frozen=True)
 class Settings:
     vehicle_backend: str = "engine"
-    vehicle_model: str = "coco_yolo11n_onnx"
+    vehicle_model: str = "coco_yolo11m_onnx"
     vehicle_classes: str = "bicycle,car,motorcycle,bus,truck"
     plate_backend: str = "engine"
-    plate_model: str = "traffic_plate_yolo11s_onnx"
+    plate_model: str = "morsetechlab_plate_yolo11s_onnx"
     tracker_backend: str = "engine"
     tracker: str = "bytetrack"
     device: str = "auto"
@@ -28,12 +31,12 @@ class Settings:
     # their low threshold and track_threshold. New tracks still need track_threshold.
     confidence: float = 0.1
     plate_confidence: float = 0.25
-    iou: float = 0.6
+    iou: float = 0.7
     plate_iou: float = 0.6
     track_threshold: float = 0.35
     frame_rate: int = 0  # 0 = source FPS divided by stride
     stride: int = 1
-    plate_interval: int = 5
+    plate_interval: int = 0  # 0 disables both plate detection and OCR.
     plate_max_per_frame: int = 4
     plate_min_vehicle_size: int = 32
     plate_settle_reads: int = 3
@@ -72,6 +75,10 @@ class Settings:
             raise ValueError("Settings contain an invalid field")
         load_plugins()
         values = {**asdict(cls()), **raw}
+        for key in ("frame_rate", "plate_interval", "plate_min_vehicle_size", "plate_settle_reads"):
+            values[key] = int(values[key])
+            if values[key] < 0:
+                raise ValueError(f"{key} must be 0 or greater")
         registry = ModelRegistry.from_json(CATALOG)
         for backend_key, model_key, expected in (("vehicle_backend", "vehicle_model", "object_detection"),
                                                  ("plate_backend", "plate_model", "license_plate_detection")):
@@ -106,6 +113,8 @@ class Settings:
             (values["ocr_model_name"], values["ocr_detection_model_name"])):
             raise ValueError("PaddleOCR text detection and recognition model names are required")
         for key in ("ocr_model_dir", "ocr_detection_dir"):
+            if not values["plate_interval"] or values["ocr_backend"] == "none":
+                continue
             if values[key] and not Path(values[key]).is_dir():
                 raise ValueError(f"Directory not found: {key}")
             if values["ocr_backend"] in ("paddleocr_onnx", "paddle_onnx_direct") and values[key]:
@@ -133,14 +142,10 @@ class Settings:
             values[key] = float(values[key])
             if not 0 < values[key] <= 1:
                 raise ValueError(f"{key} must be in the range (0, 1]")
-        for key in ("stride", "plate_interval", "preview_width", "plate_max_per_frame"):
+        for key in ("stride", "preview_width", "plate_max_per_frame"):
             values[key] = int(values[key])
             if values[key] < 1:
                 raise ValueError(f"{key} must be greater than 0")
-        for key in ("frame_rate", "plate_min_vehicle_size", "plate_settle_reads"):
-            values[key] = int(values[key])
-            if values[key] < 0:
-                raise ValueError(f"{key} must be 0 or greater")
         values["speed_calibration"] = str(values["speed_calibration"]).strip()
         if values["speed_calibration"]:
             from .speed import SpeedCalibration

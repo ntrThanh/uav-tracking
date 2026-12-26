@@ -1,15 +1,47 @@
-"""OSNet appearance encoder, shared by DeepSORT and BoT-SORT.
-
-The network and its weights come from boxmot. Only this file imports it, and only the model is used: all tracking
-logic is in this package. The algorithms depend on the AppearanceEncoder protocol, not on this class.
-"""
+"""OSNet appearance embeddings for the desktop trackers."""
 from __future__ import annotations
 
 from pathlib import Path
 
+import cv2
 import numpy as np
 
+from ..runtime import open_onnx
+
 ROOT = Path(__file__).resolve().parents[2]
+
+
+class OnnxOsnetEncoder:
+    """OSNet x0.25 MSMT17 with ImageNet-normalized RGB crops and cosine descriptors."""
+
+    def __init__(self, weights: str, device: str = "auto"):
+        path = ROOT / weights
+        if not path.is_file():
+            raise FileNotFoundError(f"ReID weights not found: {path}")
+        self.session, _ = open_onnx(str(path), device)
+        self.input_name = self.session.get_inputs()[0].name
+        self.mean = np.array([.485, .456, .406], np.float32).reshape(1, 3, 1, 1)
+        self.std = np.array([.229, .224, .225], np.float32).reshape(1, 3, 1, 1)
+
+    def encode(self, frame: np.ndarray, boxes: np.ndarray) -> np.ndarray:
+        features = np.empty((len(boxes), 512), np.float32)
+        height, width = frame.shape[:2]
+        for start in range(0, len(boxes), 32):
+            crops = []
+            for x1, y1, x2, y2 in boxes[start:start + 32]:
+                left, top = max(0, int(x1)), max(0, int(y1))
+                right, bottom = min(width, int(np.ceil(x2))), min(height, int(np.ceil(y2)))
+                if right <= left or bottom <= top:
+                    raise ValueError("ReID box is outside the image")
+                crops.append(frame[top:bottom, left:right])
+            batch = cv2.dnn.blobFromImages(crops, 1 / 255., (128, 256), swapRB=True)
+            batch -= self.mean
+            batch /= self.std
+            embeddings = self.session.run(None, {self.input_name: batch})[0]
+            if embeddings.shape != (len(crops), 512) or not np.isfinite(embeddings).all():
+                raise ValueError("Invalid OSNet embeddings")
+            features[start:start + len(crops)] = embeddings
+        return features / np.maximum(np.linalg.norm(features, axis=1, keepdims=True), 1e-12)
 
 
 class OsnetEncoder:

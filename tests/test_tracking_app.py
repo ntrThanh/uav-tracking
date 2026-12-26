@@ -4,6 +4,7 @@ from __future__ import annotations
 import json
 import os
 from pathlib import Path
+import shutil
 import subprocess
 import sys
 import time
@@ -32,7 +33,9 @@ from tracking_app.storage import SessionStore
 
 def test_app_engine_imports_without_research_src(tmp_path):
     package = Path(__file__).resolve().parents[1] / "tracking_app"
-    (tmp_path / "tracking_app").symlink_to(package, target_is_directory=True)
+    # Windows may not grant symlink privileges. This import test needs code and metadata only.
+    shutil.copytree(package, tmp_path / "tracking_app",
+                    ignore=shutil.ignore_patterns("*.onnx", "*.pt", "__pycache__"))
     environment = os.environ.copy()
     environment["PYTHONPATH"] = str(tmp_path)
     code = """
@@ -45,8 +48,8 @@ from tracking_app.pipeline import create_pipeline
 assert importlib.util.find_spec('src') is None
 settings = Settings.from_dict({'ocr_backend': 'none', 'device': 'cpu'})
 models = ModelRegistry.from_json(CATALOG)
-assert models.path(settings.vehicle_model).is_file()
-assert models.path(settings.plate_model).is_file()
+assert models.get(settings.vehicle_model).task == 'object_detection'
+assert models.get(settings.plate_model).task == 'license_plate_detection'
 for name in available_trackers():
     load_config(name)
 with create_pipeline(settings):
@@ -306,7 +309,7 @@ def test_backend_registry_accepts_replacements_without_engine_model_ids():
     settings = Settings.from_dict({"vehicle_backend": "test_vehicle", "vehicle_model": "custom_vehicle",
                                    "plate_backend": "test_plate", "plate_model": "custom_plate",
                                    "tracker_backend": "test_tracker", "tracker": "custom_tracker",
-                                   "ocr_backend": "test_ocr"})
+                                   "ocr_backend": "test_ocr", "plate_interval": 1})
     from tracking_app.engine.schema import FrameMetadata
     frame = Frame(np.zeros((48, 64, 3), np.uint8), FrameMetadata("cam", 0, 0., 64, 48))
     with create_pipeline(settings) as pipeline:
@@ -320,7 +323,7 @@ def test_app_model_catalog_is_onnx_only():
     registry = ModelRegistry.from_json(CATALOG)
     for model in registry._models.values():
         assert model.runtime == "onnxruntime"
-        assert registry.path(model.model_id).suffix == ".onnx"
+        assert Path(model.weights).suffix == ".onnx"
 
 
 def test_paddle_ocr_uses_onnx_runtime_and_combines_plate_lines(monkeypatch):

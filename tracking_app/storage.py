@@ -3,6 +3,8 @@ from __future__ import annotations
 
 import json
 import sqlite3
+from collections.abc import Iterator
+from contextlib import closing, contextmanager
 from shutil import copy2
 from pathlib import Path
 
@@ -51,12 +53,13 @@ class SessionStore:
                 CREATE INDEX IF NOT EXISTS idx_points_session ON points(session_id, frame_id);
             """)
 
-    def _db(self) -> sqlite3.Connection:
-        db = sqlite3.connect(self.path, timeout=10)
-        db.row_factory = sqlite3.Row
-        # Fewer fsyncs; a crash can lose the last transaction but cannot corrupt the database.
-        db.execute("PRAGMA synchronous=NORMAL")
-        return db
+    @contextmanager
+    def _db(self) -> Iterator[sqlite3.Connection]:
+        # The connection context commits or rolls back. Explicit close releases the Windows file handle.
+        with closing(sqlite3.connect(self.path, timeout=10)) as db, db:
+            db.row_factory = sqlite3.Row
+            db.execute("PRAGMA synchronous=NORMAL")
+            yield db
 
     def start(self, session_id: str, kind: str, label: str, started: str, settings_json: str) -> None:
         with self._db() as db:
@@ -248,7 +251,7 @@ class SessionStore:
                     destination = evidence_target / source.name
                     destination.parent.mkdir(parents=True, exist_ok=True)
                     copy2(source, destination)
-                    image_paths.append(str(destination.relative_to(target.parent)))
+                    image_paths.append(destination.relative_to(target.parent).as_posix())
                 else:
                     image_paths.append(None)
             speed = lambda value: round(value, 1) if value is not None else None  # noqa: E731
@@ -288,7 +291,7 @@ class SessionStore:
             peak = stats.get("peak_xy", (None, None))
             total = round(stats["total"], 1) if "total" in stats else None
             rows.append([MODE_LABELS[mode], stats["unit"], stats["tracks"], stats["points"], total,
-                         peak[0], peak[1], str(destination.relative_to(target.parent)) if ok else None])
+                         peak[0], peak[1], destination.relative_to(target.parent).as_posix() if ok else None])
             tables.append((mode, zone_table(result)))
         for mode, table in tables:
             unit = "max vehicles in zone" if mode == "flow" else "vehicle-seconds in zone"

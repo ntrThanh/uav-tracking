@@ -1,0 +1,4 @@
+-r requirements.txt
+pycocotools==2.0.11
+tabulate>=0.9
+trackeval @ https://github.com/JonathonLuiten/TrackEval/archive/12c8791b303e0a0b50f753af204249e622d0281a.zip

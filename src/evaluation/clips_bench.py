@@ -7,6 +7,8 @@ The detectors predict VisDrone ids 1-10, mapped to the dataset classes (pedestri
     3 bicycle -> 0, 4 car -> 1, 5 van -> 1, 10 motor -> 2, 9 bus -> 3, 6 truck -> 4
 
 Steps (from the project root):
+    python -m src.evaluation.clips_bench desktop --data /path/to/clips-tests-annotations --out results/new_run
+        runs the three COCO ONNX detectors with ByteTrack and DeepSORT on reviewed sequences, then evaluates.
     python -m src.evaluation.clips_bench detect --det yolo11m --data /path/to/clips-tests-annotations
     python -m src.evaluation.clips_bench track  --det yolo11m --tracker bytetrack --data ...
     python -m src.evaluation.clips_bench eval   --data ... [--gt reviewed|auto]
@@ -25,6 +27,8 @@ import os
 import shutil
 import sys
 import time
+from contextlib import ExitStack, closing
+from dataclasses import replace
 from pathlib import Path
 
 import cv2
@@ -53,7 +57,8 @@ class Seq:
         self.frame_rate = int(float(s.get("frameRate", 10)))
         self.images = sorted((directory / s.get("imDir", "img1")).glob("*" + s.get("imExt", ".jpg")))
         self.length = len(self.images)
-        if self.length != int(s["seqLength"]):
+        self.expected_length = int(s["seqLength"])
+        if self.length != self.expected_length:
             log(f"{self.name}: seqLength={s['seqLength']} but {self.length} images", 1)
         reviewed = root / "reviewed-tracks" / "sequences" / self.name / "gt" / "gt.txt"
         self.reviewed_gt = reviewed if reviewed.is_file() else None
@@ -192,6 +197,86 @@ def cmd_track(args) -> None:
     log(f"Done: {meta['fps_tracker']:.1f} FPS tracker")
 
 
+def cmd_desktop(args) -> None:
+    """Use identical detections for both desktop trackers. Reset tracking state at each clip."""
+    from importlib.util import find_spec
+
+    from tracking_app.check import check
+    from tracking_app.config import CCTV_MODELS, CCTV_TRACKERS, Settings
+    from tracking_app.engine.schema import Frame, FrameMetadata
+    from tracking_app.tracking import create_tracker
+    from tracking_app.vehicle import create_detector
+
+    issues = check(cctv=True)
+    for package in ("pycocotools", "trackeval"):
+        if find_spec(package) is None:
+            issues.append(f"Missing evaluation package: {package}")
+    if issues:
+        raise SystemExit("\n".join(issues))
+    seqs = [s for s in load_sequences(args.data, args.seqs) if s.reviewed_gt]
+    if not seqs or (args.seqs and set(args.seqs) != {s.name for s in seqs}):
+        raise SystemExit("No reviewed clips found or a requested clip is missing reviewed labels.")
+    for s in seqs:
+        if not s.length or s.length != s.expected_length or s.frame_rate <= 0:
+            raise SystemExit(f"Missing frames or invalid frame rate in {s.name}")
+    if args.out.exists():
+        raise SystemExit(f"Choose a new output directory to avoid mixing runs: {args.out}")
+    args.out.mkdir(parents=True)
+    total = sum(s.length for s in seqs)
+    log(f"Desktop COCO: {len(seqs)} reviewed clips, {total} frames per detector")
+
+    for model_id in CCTV_MODELS:
+        settings = Settings.from_dict({"vehicle_model": model_id})
+        det_dir = args.out / "dets" / model_id
+        det_dir.mkdir(parents=True)
+        track_dirs = {key: args.out / "tracks" / model_id / key for key in CCTV_TRACKERS}
+        for directory in track_dirs.values():
+            directory.mkdir(parents=True)
+        elapsed = dict.fromkeys(CCTV_TRACKERS, 0.)
+        detection_ms = 0.
+        with closing(create_detector(settings)) as detector:
+            for seq in seqs:
+                det_rows = []
+                track_rows = {name: [] for name in CCTV_TRACKERS}
+                with ExitStack() as stack:
+                    trackers = {}
+                    for name in CCTV_TRACKERS:
+                        cfg = replace(settings, tracker=name, frame_rate=seq.frame_rate)
+                        trackers[name] = stack.enter_context(closing(create_tracker(cfg)))
+                    for index, path in enumerate(seq.images, 1):
+                        image = cv2.imread(str(path))
+                        if image is None:
+                            raise ValueError(f"Unreadable frame: {path}")
+                        frame = Frame(image, FrameMetadata(seq.name, index, (index - 1) / seq.frame_rate,
+                                                           seq.width, seq.height))
+                        result = detector.detect(frame)
+                        detection_ms += result.latency_ms
+                        for box in result.detections:
+                            x, y, x2, y2 = box.bbox
+                            det_rows.append(f"{index},-1,{x:.2f},{y:.2f},{x2-x:.2f},{y2-y:.2f},"
+                                            f"{box.confidence:.5f},{box.class_id}\n")
+                        for name, tracker in trackers.items():
+                            start = time.perf_counter()
+                            tracks = tracker.update(frame, result)
+                            elapsed[name] += time.perf_counter() - start
+                            for track in tracks.tracks:
+                                x, y, x2, y2 = track.bbox
+                                track_rows[name].append(f"{index},{track.track_id},{x:.2f},{y:.2f},{x2-x:.2f},"
+                                                        f"{y2-y:.2f},{track.confidence:.4f},{track.class_id},-1,-1\n")
+                write_atomic(det_dir / f"{seq.name}.txt", det_rows)
+                for name, rows in track_rows.items():
+                    write_atomic(track_dirs[name] / f"{seq.name}.txt", rows)
+                log(f"{model_id}: {seq.name}, {seq.length} frames", 1)
+        timing = {"frames": total, "conf": settings.confidence, "ms_per_frame": detection_ms / total,
+                  "fps_model": 1000 * total / max(detection_ms, 1e-9)}
+        write_atomic(det_dir / "timing.json", [json.dumps(timing, indent=2)])
+        for name, directory in track_dirs.items():
+            meta = {"det": model_id, "tracker": name, "track_threshold": settings.track_threshold,
+                    "fps_tracker": total / max(elapsed[name], 1e-9)}
+            write_atomic(directory / "run_meta.json", [json.dumps(meta, indent=2)])
+    cmd_eval(args)
+
+
 # ----------------------------------------------------------------------------------------------- eval
 def det_metrics(seqs: list[Seq], mode: str, dets_dir: Path) -> dict:
     """COCO mAP over all frames of the sequences; each (sequence, frame) is one image."""
@@ -246,7 +331,7 @@ def cmd_eval(args) -> None:
         timing = json.loads((det_dir / "timing.json").read_text()) if (det_dir / "timing.json").is_file() else {}
         row = {"det": det_dir.name, **det_metrics(seqs, args.gt, det_dir),
                "ms_per_frame": timing.get("ms_per_frame"), "fps_model": timing.get("fps_model"),
-               "wall_min": (timing.get("wall_seconds") or 0) / 60}
+               "wall_min": timing["wall_seconds"] / 60 if timing.get("wall_seconds") is not None else None}
         det_rows.append(row)
         log(f"{det_dir.name}: mAP50 {row['mAP50']:.2f}  mAP50-95 {row['mAP50_95']:.2f}", 1)
     det_cols = ["det", "mAP50", "mAP50_95", "AR300"] + [f"AP50_{c}" for c in CLASSES] + ["ms_per_frame", "fps_model", "wall_min"]
@@ -303,12 +388,14 @@ def cmd_eval(args) -> None:
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = ap.add_subparsers(dest="cmd", required=True)
-    for name in ["detect", "track", "eval"]:
+    for name in ["detect", "track", "eval", "desktop"]:
         p = sub.add_parser(name)
         p.add_argument("--data", type=Path, required=True, help="root of clips-tests-annotations")
-        p.add_argument("--out", type=Path, default=ROOT / "results" / "clips")
+        p.add_argument("--out", type=Path, required=name == "desktop", default=ROOT / "results" / "clips")
         p.add_argument("--seqs", nargs="+", help="only these sequences")
-        if name == "detect":
+        if name == "desktop":
+            p.set_defaults(gt="reviewed", cores=1, det=None)
+        elif name == "detect":
             p.add_argument("--det", required=True)
             p.add_argument("--weights")
             p.add_argument("--conf", type=float, default=0.05)
@@ -323,7 +410,7 @@ def main() -> None:
             p.add_argument("--det", nargs="+")
             p.add_argument("--cores", type=int, default=8)
     args = ap.parse_args()
-    {"detect": cmd_detect, "track": cmd_track, "eval": cmd_eval}[args.cmd](args)
+    {"detect": cmd_detect, "track": cmd_track, "eval": cmd_eval, "desktop": cmd_desktop}[args.cmd](args)
 
 
 if __name__ == "__main__":

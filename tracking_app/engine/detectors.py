@@ -67,6 +67,17 @@ class OnnxDetector(BaseDetector):
     def preprocess(self, frame: Frame) -> np.ndarray:
         height, width = self.model.input_size
         image = frame.image
+        resize = self.model.preprocess.get("resize", "letterbox")
+        if resize == "native":
+            # Torchvision's transform resizes internally and restores the original coordinates.
+            self._transform = (1.0, 0, 0)
+            return cv2.dnn.blobFromImage(image, 1 / 255.0, swapRB=True)
+        if resize == "stretch":
+            sx, sy = width / image.shape[1], height / image.shape[0]
+            self._transform = (np.array([sx, sy, sx, sy], np.float32), 0, 0)
+            return cv2.dnn.blobFromImage(image, 1 / 255.0, (width, height), swapRB=True)
+        if resize != "letterbox":
+            raise ValueError(f"Unknown resize mode: {resize}")
         scale = min(width / image.shape[1], height / image.shape[0])
         scaled_w, scaled_h = round(image.shape[1] * scale), round(image.shape[0] * scale)
         resized = cv2.resize(image, (scaled_w, scaled_h), interpolation=cv2.INTER_LINEAR)
@@ -81,7 +92,7 @@ class OnnxDetector(BaseDetector):
         return self.session.run(None, {self.input_name: input_data})
 
     def _original(self, boxes: np.ndarray, frame: Frame) -> np.ndarray:
-        """Map (N, 4) letterbox xyxy boxes to clipped original-image coordinates."""
+        """Map (N, 4) input xyxy boxes to clipped original-image coordinates."""
         scale, pad_x, pad_y = self._transform
         boxes = (boxes - np.array([pad_x, pad_y, pad_x, pad_y], np.float32)) / scale
         np.clip(boxes[:, 0::2], 0, frame.meta.original_width, out=boxes[:, 0::2])

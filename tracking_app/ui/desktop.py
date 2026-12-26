@@ -9,6 +9,7 @@ from tkinter import filedialog, messagebox, ttk
 
 from PIL import Image, ImageTk
 
+from tracking_app.check import check
 from tracking_app.config import DATA_DIR, Settings, load_settings, save_settings
 from tracking_app.runner import TIMING_STAGES, SessionRunner
 from tracking_app.storage import SessionStore
@@ -163,6 +164,9 @@ class DesktopApp:
     def _start(self) -> None:
         try:
             settings = Settings.from_dict({key: var.get() for key, var in self.vars.items()})
+            problems = check(settings)
+            if problems:
+                raise ValueError("\n".join(problems))
             save_settings(settings)
             self.settings = settings
             uri = self.uri.get().strip()
@@ -446,6 +450,8 @@ class DesktopApp:
             values["average"].set(f"{timing['avg_ms']:.1f} ms" if timing["calls"] else "-")
             values["calls"].set(str(timing["calls"]))
         active = state["status"] in ("starting", "running", "stopping")
+        for selector in self.model_selectors:
+            selector.configure(state="disabled" if active else "readonly")
         self.start_button.configure(state="disabled" if active else "normal")
         self.stop_button.configure(state="normal" if state["status"] in ("starting", "running") else "disabled")
         if state["error"]:

@@ -8,13 +8,28 @@ The sidebar has three pages: **Live monitor** for source selection and video pre
 
 Selecting a track in **Session history** shows its trajectory drawn on the last frame where that vehicle was seen, plus a vehicle snapshot and a plate snapshot when the plate detector found one. The trajectory image marks the starting point, ending point, and final vehicle box in original-frame coordinates. Evidence is saved as JPEG files under `outputs/tracking_app/evidence/<session_id>/`. Plate images are retained even when OCR cannot read the text. Excel export copies the trajectory and crop images into a folder beside the workbook and lists their relative paths in the Vehicles sheet. Sessions recorded before evidence capture was added have no snapshots; run the source again to capture them.
 
+## CCTV on Windows
+
+Open **run_app.cmd** in the project root. On **Live monitor**, select a video, choose the detector and tracker, and click **Start AI**. The initial choice is **YOLO11m + ByteTrack**. Model settings and the live selectors share the same values. Stop the current session before starting another combination.
+
+| COCO detector | Inference settings |
+|---|---|
+| YOLO11m | 640 × 640 letterbox, class-wise NMS |
+| Faster R-CNN ResNet-50 FPN v2 | Original frame input, Torchvision resize inside ONNX, short edge 800 and long edge capped at 1333 |
+| RF-DETR Medium | 576 × 576 RGB with ImageNet normalization in the graph, top 300 scores |
+
+All three exports use the CCTV class order `bicycle,car,motorcycle,bus,truck` (IDs 0–4). ByteTrack uses detections and motion. DeepSORT adds [OSNet x0.25 pretrained on MSMT17](https://huggingface.co/anriha/osnet_x0_25_msmt17) and confirms tracks after three matching detections. The encoder was trained on pedestrians. Vehicle ReID accuracy needs separate evaluation.
+
+**Model settings → Detection → Plate detection and OCR every N frames** defaults to **0**. Set it to **5** for a plate pass every fifth processed frame. The optional [Morsetechlab YOLO11s plate model](https://huggingface.co/morsetechlab/yolov11-license-plate-detection) (v1s, AGPL-3.0) runs separately from the three vehicle models. The original custom plate detector, YOLO11n and VisDrone models remain available through the catalog when installed. No video is uploaded for inference.
+
 ## Install and run
 
-Use a Python installation with Tkinter. From the project root:
+Use Python 3.11 with Tkinter. The desktop runtime needs only the packages below and the installed ONNX models. Run these commands from the project root after preparing the model files.
 
 ```bash
 python -m pip install -r tracking_app/requirements.txt
-./run_app.sh
+python -m tracking_app.check --cctv
+python -m tracking_app
 ```
 
 `run_app.sh` checks dependencies and model files, then opens the window. On this machine it uses `.venv-tracking`; choose another Python with `TRACKING_PYTHON=/path/to/python ./run_app.sh`. You can run the preflight check alone with `python -m tracking_app.check`.
@@ -23,16 +38,26 @@ Tkinter is usually included with Python. Some Linux distributions require the `p
 
 Videos are read directly from the selected file path. RTSP sources use `rtsp://...` URLs. USB cameras are devices on the computer running the app. Settings are stored in `outputs/tracking_app/settings.json`; sessions and trajectories are stored in `outputs/tracking_app/sessions.sqlite3`.
 
-The model list comes from `tracking_app/models.json`; tracking algorithms and YAML configurations live in `tracking_app/engine/trackers`. The app catalog accepts ONNX Runtime models that follow the output contract in `tracking_app/engine/detectors.py`. Vehicle models use the `object_detection` task; plate models use `license_plate_detection`. The default vehicle model is YOLO11n COCO for street cameras. YOLO11m VisDrone is available for drone videos. Vehicle classes, separate vehicle and plate confidence/IoU thresholds, tracker, OCR, frame stride, plate detection interval, and preview width are configurable in the window. Input dimensions come from the exported ONNX model and its catalog metadata.
+## Prepare the ONNX models
 
-Three YOLO models have been exported to ONNX: `yolo11n.onnx`, `best_yolo11m.onnx`, and `plate_yolo11s.onnx`. These large artifacts are excluded by `.gitignore`. To export them again from `.pt` checkpoints on another machine:
+Large checkpoints are excluded from Git. In a separate Python 3.11 environment, run the following once on a new machine. The exporter fetches missing pretrained assets into `weights/pretrained`, checks their SHA-256 values, and writes the ONNX files under `tracking_app/models`. PyTorch is needed only to export. The app reads `tracking_app/models.json` and `tracking_app/engine/trackers/configs`.
 
 ```bash
 python -m pip install -r tracking_app/requirements-export.txt
 python -m tracking_app.export_onnx
 ```
 
-Exporting requires a compatible PyTorch installation. The research project's RF-DETR and Faster R-CNN checkpoints have not been converted to ONNX and are not in the app catalog.
+To rebuild a single asset, pass `--model` and its catalog ID, or `--model osnet`. Optional legacy exports use their original local checkpoints. Use `python -m tracking_app.check` for the saved session configuration and `python -m tracking_app.check --cctv` for all three COCO detectors and both trackers. Model files are checked again before **Start AI**.
+
+## Compare the six combinations on reviewed CCTV clips
+
+Use a complete local copy of [clips-tests-annotations](https://huggingface.co/datasets/ntrThanh05/clips-tests-annotations), including `sequences` and `reviewed-tracks/sequences`. In the evaluation environment install `tracking_app/requirements-eval.txt`. On this Windows machine the evaluation environment is `.venv`.
+
+```powershell
+.\.venv\Scripts\python.exe -m src.evaluation.clips_bench desktop --data data/clips-tests-annotations --out outputs/tracking_app/cctv_run
+```
+
+Choose a new output directory for each run. Add `--seqs clip_001` to run one complete clip. The command processes clips with reviewed labels, computes detections once per model per frame, and resets both trackers at every clip boundary. It uses the desktop defaults, the source frame rate and a stride of one. Plate detection and OCR stay off. Find detection metrics, HOTA, IDF1, MOTA and per-class results in the output directory's `tables` folder. The desktop defaults differ from the research pipeline's thresholds. Keep these results separate from the archived tables.
 
 ## Modules and replacement points
 
@@ -74,11 +99,11 @@ OCR preprocessing is configurable in **Model settings**. The default resizes pla
 
 ONNX Runtime sessions use one thread per physical CPU core, which is faster than the default of one per logical CPU on processors with SMT. Set `TRACKING_ORT_THREADS=N` to override it. Video frames are decoded on a background thread while the previous frame is processed; USB and RTSP sources keep only the newest frame so the preview does not fall behind. Frames skipped by **Process every Nth frame** are not decoded. Trajectory points are written to SQLite in batches, and evidence images are written on a background thread.
 
-`tracking_app/quantize_onnx.py` builds and checks quantized YOLO models: `python -m tracking_app.quantize_onnx calib --videos a.mp4 b.mp4 --output data/quant` extracts calibration and evaluation images, `python -m tracking_app.quantize_onnx quantize --model-id coco_yolo11n_onnx --images data/quant/vehicle_calib --output models/coco_yolo11n_w8a16.onnx` quantizes a catalog model (int8 weights, `--activations int16` or `uint8`), and `python -m tracking_app.quantize_onnx compare --model-id coco_yolo11n_onnx --quantized models/coco_yolo11n_w8a16.onnx --images data/quant/vehicle_eval` reports detection agreement with the float model and latency. Register the output in `models.json` to use it in the app.
+For optional YOLO quantization, use `python -m tracking_app.quantize_onnx calib --videos a.mp4 b.mp4 --output data/quant` to prepare images. Run `python -m tracking_app.quantize_onnx quantize --model-id coco_yolo11m_onnx --images data/quant/vehicle_calib --output models/coco_yolo11m_w8a16.onnx` and compare detection agreement and latency with `python -m tracking_app.quantize_onnx compare --model-id coco_yolo11m_onnx --quantized models/coco_yolo11m_w8a16.onnx --images data/quant/vehicle_eval`. Register the output in `models.json` to use it in the app.
 
-Plate detection runs a model on each tracked vehicle, so it is the most expensive stage. Each plate pass, every **Detect plates every N frames** processed frames, skips vehicles smaller than **Min vehicle size for plates** pixels and vehicles whose last **Stop after N matching plate reads** reads agreed (0 disables this), then visits at most **Max vehicles per plate pass** vehicles, least recently visited first.
+Plate detection runs a model on each selected vehicle. Each enabled pass skips vehicles smaller than **Min vehicle size for plates** pixels and vehicles whose last **Stop after N matching plate reads** reads agreed (0 disables this), then visits at most **Max vehicles per plate pass** vehicles, least recently visited first.
 
-The vehicle confidence threshold defaults to 0.1 so ByteTrack, BoT-SORT and OC-SORT can use low-score boxes to keep occluded vehicles; a new track still needs the **Tracker threshold**. Vehicle models use class-agnostic NMS (`agnostic_nms` in `models.json`), so one vehicle scored as both car and truck yields one box, and unselected classes are removed before NMS. **Tracker frame rate** 0 uses the source FPS divided by the frame stride.
+The default confidence threshold of 0.1 keeps low-score boxes available to ByteTrack. Starting a new track requires a higher score. **Vehicle IoU threshold** controls YOLO NMS. Faster R-CNN performs NMS inside the graph. RF-DETR uses its own query scores. **Tracker frame rate** 0 uses the source FPS divided by the frame stride.
 
 Plate crops are enlarged by **Plate crop margin** on each side before OCR, so characters at the border are not cut off. With **Plate format correction** set to `vn`, OCR text is repaired by position for Vietnamese plates (for example `O` becomes `0` in the province code and `8` becomes `B` in the series). A read that still does not match the plate syntax makes the app try the next preprocessing variant, and is kept at half confidence only when no variant gives a valid plate. Text boxes on two-line plates are read line by line, then left to right.
 

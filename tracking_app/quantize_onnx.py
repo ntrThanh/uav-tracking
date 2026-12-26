@@ -261,7 +261,7 @@ def main() -> None:
     p.add_argument("--output", required=True)
     p.add_argument("--per-video", type=int, default=100)
     p.add_argument("--split", type=float, default=0.7, help="fraction of each video used for calibration")
-    p.add_argument("--vehicle-model", default="coco_yolo11n_onnx")
+    p.add_argument("--vehicle-model", default="coco_yolo11m_onnx")
     p.add_argument("--vehicle-classes", default="bicycle,car,motorcycle,bus,truck")
     p.add_argument("--seed", type=int, default=0)
     p.set_defaults(run=calib)

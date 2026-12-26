@@ -1,6 +1,44 @@
 {
   "models": [
     {
+      "model_id": "coco_yolo11m_onnx",
+      "task": "object_detection",
+      "architecture": "ultralytics_yolo",
+      "weights": "models/vehicle/coco_yolo11m.onnx",
+      "runtime": "onnxruntime",
+      "input_size": [640, 640],
+      "precision": "fp32",
+      "classes": {"0": "bicycle", "1": "car", "2": "motorcycle", "3": "bus", "4": "truck"},
+      "version": "coco-pretrained",
+      "postprocess": {"format": "ultralytics_yolo", "iou": 0.7}
+    },
+    {
+      "model_id": "coco_fasterrcnn_r50_v2_onnx",
+      "task": "object_detection",
+      "architecture": "fasterrcnn_resnet50_fpn_v2",
+      "weights": "models/vehicle/coco_fasterrcnn_r50_v2.onnx",
+      "runtime": "onnxruntime",
+      "input_size": [800, 1333],
+      "precision": "fp32",
+      "classes": {"0": "bicycle", "1": "car", "2": "motorcycle", "3": "bus", "4": "truck"},
+      "version": "coco-pretrained",
+      "preprocess": {"resize": "native"},
+      "postprocess": {"format": "decoded_nx6"}
+    },
+    {
+      "model_id": "coco_rfdetr_medium_onnx",
+      "task": "object_detection",
+      "architecture": "rfdetr_medium",
+      "weights": "models/vehicle/coco_rfdetr_medium.onnx",
+      "runtime": "onnxruntime",
+      "input_size": [576, 576],
+      "precision": "fp32",
+      "classes": {"0": "bicycle", "1": "car", "2": "motorcycle", "3": "bus", "4": "truck"},
+      "version": "coco-pretrained",
+      "preprocess": {"resize": "stretch"},
+      "postprocess": {"format": "decoded_nx6"}
+    },
+    {
       "model_id": "coco_yolo11n_onnx",
       "task": "object_detection",
       "architecture": "ultralytics_yolo",
@@ -131,6 +169,18 @@
         "iou": 0.6,
         "agnostic_nms": true
       }
+    },
+    {
+      "model_id": "morsetechlab_plate_yolo11s_onnx",
+      "task": "license_plate_detection",
+      "architecture": "ultralytics_yolo",
+      "weights": "models/plate/morsetechlab_yolo11s.onnx",
+      "runtime": "onnxruntime",
+      "input_size": [640, 640],
+      "precision": "fp32",
+      "classes": {"0": "plate"},
+      "version": "morsetechlab-v1s",
+      "postprocess": {"format": "ultralytics_yolo", "conf": 0.25, "iou": 0.6}
     },
     {
       "model_id": "traffic_plate_yolo11s_onnx",

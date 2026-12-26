@@ -6,7 +6,7 @@ from .schema import DetectionResult, Frame, TrackingResult, detections_to_numpy,
 
 class TrackerAdapter:
     def __init__(self, algorithm: str, classes: dict[int, str], config_path: str | None = None,
-                 frame_rate: int = 30, det_thresh: float | None = None) -> None:
+                 frame_rate: int = 30, det_thresh: float | None = None, device: str = "auto") -> None:
         from .trackers import available_trackers
         if algorithm not in available_trackers():
             raise ValueError(f"unknown tracker: {algorithm}")
@@ -15,6 +15,7 @@ class TrackerAdapter:
         self.config_path = config_path
         self.frame_rate = frame_rate
         self.det_thresh = det_thresh
+        self.device = device
         self._tracker = None
 
     def load(self) -> None:
@@ -24,7 +25,7 @@ class TrackerAdapter:
         if self.det_thresh is not None:
             kwargs["det_thresh"] = self.det_thresh
         config = load_config(self.algorithm, Path(self.config_path) if self.config_path else None, **kwargs)
-        self._tracker = Tracker(self.algorithm, config, classes=tuple(self.classes))
+        self._tracker = Tracker(self.algorithm, config, classes=tuple(self.classes), device=self.device)
 
     def update(self, frame: Frame, detections: DetectionResult) -> TrackingResult:
         if detections.frame != frame.meta:

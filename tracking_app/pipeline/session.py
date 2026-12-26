@@ -32,9 +32,11 @@ class InferencePipeline:
     """
 
     def __init__(self, vehicle: VehicleDetector, tracker: VehicleTracker,
-                 plate: PlateDetector, reader: PlateReader, plate_interval: int,
+                 plate: PlateDetector | None, reader: PlateReader | None, plate_interval: int,
                  plate_max_per_frame: int = 0, plate_min_vehicle_size: int = 0,
                  plate_settle_reads: int = 0, plate_margin: float = 0.0) -> None:
+        if plate_interval < 0 or (plate_interval and (plate is None or reader is None)):
+            raise ValueError("A positive plate interval requires a plate detector and OCR reader")
         self.vehicle = vehicle
         self.tracker = tracker
         self.plate = plate
@@ -91,10 +93,11 @@ class InferencePipeline:
         tracks = self.tracker.update(frame, detections)
         timings.append(("tracking", (perf_counter() - started) * 1000))
         reads: list[PlateRead] = []
-        plate_turn = self._processed % self.plate_interval == 0
+        plate_turn = self.plate_interval > 0 and self._processed % self.plate_interval == 0
         self._processed += 1
         candidates = self._plate_candidates(tracks) if tracks.tracks and plate_turn else None
         if candidates is not None and candidates.tracks:
+            assert self.plate is not None and self.reader is not None
             started = perf_counter()
             regions = self.plate.detect(frame, candidates).detections
             timings.append(("plate_detection", (perf_counter() - started) * 1000))
@@ -124,6 +127,8 @@ class InferencePipeline:
     def close(self) -> None:
         first_error = None
         for component in (self.plate, self.tracker, self.vehicle):
+            if component is None:
+                continue
             try:
                 component.close()
             except Exception as exc:
@@ -143,12 +148,13 @@ def create_pipeline(settings: Settings) -> InferencePipeline:
     # Construct in dependency order and release partial construction on failure.
     from tracking_app.plugins import load_plugins
     load_plugins()
-    reader = create_reader(settings)
+    reader = create_reader(settings) if settings.plate_interval else None
     vehicle = tracker = plate = None
     try:
         vehicle = create_vehicle_detector(settings)
         tracker = create_tracker(settings)
-        plate = create_plate_detector(settings)
+        if settings.plate_interval:
+            plate = create_plate_detector(settings)
         return InferencePipeline(vehicle, tracker, plate, reader, settings.plate_interval,
                                  plate_max_per_frame=settings.plate_max_per_frame,
                                  plate_min_vehicle_size=settings.plate_min_vehicle_size,

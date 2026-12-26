@@ -8,7 +8,7 @@ from tkinter import ttk
 from tracking_app.engine.models import ModelRegistry
 from tracking_app.engine.trackers import available_trackers
 
-from tracking_app.config import CATALOG
+from tracking_app.config import CATALOG, CCTV_MODELS, CCTV_TRACKERS
 from tracking_app.ocr import available_backends as ocr_backends
 from tracking_app.ocr.plate_format import available_formats
 from tracking_app.ocr.preprocess import available_preprocessors
@@ -30,12 +30,12 @@ DETECTION_FIELDS = (
     ("vehicle_model", "Vehicle detection model"),
     ("vehicle_classes", "Vehicle classes"),
     ("confidence", "Vehicle confidence threshold"),
-    ("iou", "Vehicle IoU threshold"),
+    ("iou", "Vehicle IoU threshold (YOLO)"),
+    ("plate_interval", "Plate detection and OCR every N frames (0 = off)"),
     ("plate_backend", "Plate detector backend"),
     ("plate_model", "Plate detection model"),
     ("plate_confidence", "Plate confidence threshold"),
     ("plate_iou", "Plate IoU threshold"),
-    ("plate_interval", "Detect plates every N frames"),
     ("plate_max_per_frame", "Max vehicles per plate pass"),
     ("plate_min_vehicle_size", "Min vehicle size for plates (px)"),
     ("plate_settle_reads", "Stop after N matching plate reads (0 = never)"),
@@ -257,7 +257,12 @@ def _live_page(app, page) -> None:
     controls = _card(page, 20)
     controls.grid(row=1, column=0, sticky="ew", pady=(16, 0))
     controls.columnconfigure(1, weight=1)
-    _text(controls, "Video source", size=12, weight="bold").grid(row=0, column=0, columnspan=4, sticky="w", pady=(0, 16))
+    selection = ttk.Frame(controls)
+    selection.grid(row=0, column=0, columnspan=6, sticky="ew", pady=(0, 16))
+    _text(selection, "Video source", size=12, weight="bold").pack(side="left")
+    app.model_selectors = []
+    _model_selector(app, selection, "tracker", "Tracker", CCTV_TRACKERS)
+    _model_selector(app, selection, "vehicle_model", "Detector", CCTV_MODELS)
     app.kind_box = ttk.Combobox(controls, textvariable=app.kind, values=("video", "rtsp", "usb"), state="readonly", width=13)
     app.kind_box.grid(row=1, column=0, sticky="ew", padx=(0, 10))
     app.kind_box.bind("<<ComboboxSelected>>", lambda _e: app._source_mode())
@@ -275,6 +280,22 @@ def _live_page(app, page) -> None:
     app.source_hint.grid(row=2, column=0, columnspan=6, sticky="w", pady=(10, 0))
     tk.Label(controls, textvariable=app.speed_status, bg=WHITE, fg=MUTED, font=(FONT_FAMILY, 10),
              anchor="w").grid(row=3, column=0, columnspan=6, sticky="w", pady=(4, 0))
+
+
+def _model_selector(app, parent, key, label, options):
+    """Both pages edit the same settings. Keep optional model IDs visible when selected."""
+    value = app.vars[key]
+    selector = ttk.Combobox(parent, values=list(options.values()), width=18, state="readonly")
+    selector.pack(side="right")
+    _text(parent, label, size=9, color=MUTED).pack(side="right", padx=(16, 6))
+    selector.bind("<<ComboboxSelected>>", lambda _: value.set(list(options)[selector.current()]))
+
+    def refresh(*_):
+        selector.set(options.get(value.get(), value.get()))
+
+    value.trace_add("write", refresh)
+    refresh()
+    app.model_selectors.append(selector)
 
 
 def _history_page(app, page) -> None:
@@ -364,11 +385,13 @@ def _settings_page(app, page) -> None:
     registry = ModelRegistry.from_json(CATALOG)
     choices = {
         "vehicle_backend": vehicle_backends(),
-        "vehicle_model": [m.model_id for m in registry._models.values() if m.task == "object_detection"],
+        "vehicle_model": [m.model_id for m in registry._models.values() if m.task == "object_detection"
+                          and (registry.base_dir / m.weights).is_file()],
         "plate_backend": plate_backends(),
-        "plate_model": [m.model_id for m in registry._models.values() if m.task == "license_plate_detection"],
+        "plate_model": [m.model_id for m in registry._models.values() if m.task == "license_plate_detection"
+                        and (registry.base_dir / m.weights).is_file()],
         "tracker_backend": tracker_backends(),
-        "tracker": available_trackers(),
+        "tracker": sorted(available_trackers(), key=lambda name: name not in CCTV_TRACKERS),
         "device": ("auto", "cpu", "cuda"),
         "ocr_backend": ocr_backends(),
         "ocr_preprocess_mode": available_preprocessors(),
