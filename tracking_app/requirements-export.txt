@@ -1,3 +1,7 @@
-# Needed only when regenerating the two YOLO ONNX files from .pt checkpoints.
-ultralytics>=8.3
+# Export only. RF-DETR 1.11.2 needs torch.jit.script and the legacy ONNX exporter.
+torch==2.10.0
+torchvision==0.25.0
+ultralytics>=8.4,<9
+rfdetr==1.11.2
+transformers>=5.1,<5.10
 onnx>=1.16

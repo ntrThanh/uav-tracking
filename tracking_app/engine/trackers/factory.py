@@ -26,9 +26,11 @@ def load_config(name: str, path: Path | None = None, **overrides) -> TrackerConf
     return cfg if det_thresh is None else cfg.with_det_thresh(det_thresh)
 
 
-def default_encoder(cfg: TrackerConfig) -> AppearanceEncoder:
-    from .appearance import OsnetEncoder
-    return OsnetEncoder(cfg.reid_weights)
+def default_encoder(cfg: TrackerConfig, device: str = "auto") -> AppearanceEncoder:
+    from .appearance import OnnxOsnetEncoder, OsnetEncoder
+    if Path(cfg.reid_weights).suffix == ".onnx":
+        return OnnxOsnetEncoder(cfg.reid_weights, device)
+    return OsnetEncoder(cfg.reid_weights, None if device == "auto" else device)
 
 
 def validate_detections(dets: np.ndarray) -> np.ndarray:
@@ -44,14 +46,14 @@ def validate_detections(dets: np.ndarray) -> np.ndarray:
 
 class Tracker:
     def __init__(self, name: str, cfg: TrackerConfig | None, classes: tuple[int, ...],
-                 encoder: AppearanceEncoder | None = None):
+                 encoder: AppearanceEncoder | None = None, *, device: str = "auto"):
         algorithm = get_algorithm(name)
         self.name = name
         self.cfg = cfg if cfg is not None else load_config(name)
         if not isinstance(self.cfg, algorithm.config_cls):
             raise TypeError(f"{name} expects {algorithm.config_cls.__name__}, got {type(self.cfg).__name__}")
         if encoder is None and algorithm.needs_encoder(self.cfg):
-            encoder = default_encoder(self.cfg)
+            encoder = default_encoder(self.cfg, device)
         self.front_end = algorithm.build_front_end(self.cfg, encoder)
         self.classes = tuple(classes)
         self._engines = ({None: algorithm(self.cfg)} if algorithm.handles_classes

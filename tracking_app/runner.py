@@ -354,14 +354,19 @@ class SessionRunner:
                           (0, 215, 255), 1, cv2.LINE_AA)
         speeds = speeds or {}
         for track in tracks:
-            color = (40, 40, 230) if track.track_id in speeding else (34, 197, 94)
+            color = (63, 64, 245) if track.track_id in speeding else (146, 222, 42)
             x1, y1, x2, y2 = (int(v * scale) for v in track.bbox)
             cv2.rectangle(canvas, (x1, y1), (x2, y2), color, 2)
             label = f"#{track.track_id} {plates.get(track.track_id, ('', 0))[0]}".strip()
             if track.track_id in speeds:
                 label += f" {speeds[track.track_id]:.0f} km/h"
-            cv2.putText(canvas, label, (x1, max(16, y1-6)), cv2.FONT_HERSHEY_SIMPLEX, 0.5, color, 1,
-                        cv2.LINE_AA)
+            # A dark backing keeps the ID readable over bright roads and vehicle paint.
+            font = cv2.FONT_HERSHEY_SIMPLEX
+            (tw, th), baseline = cv2.getTextSize(label, font, 0.5, 1)
+            left = max(0, min(x1, canvas.shape[1] - tw - 9))
+            top = max(0, y1 - th - baseline - 5)
+            cv2.rectangle(canvas, (left, top), (left + tw + 8, top + th + baseline + 4), (52, 28, 16), -1)
+            cv2.putText(canvas, label, (left + 4, top + th + 2), font, 0.5, (255, 255, 255), 1, cv2.LINE_AA)
             path = [(int(x * scale), int(y * scale)) for x, y in trajectories[track.track_id]]
             if len(path) > 1:
                 cv2.polylines(canvas, [np.array(path, np.int32)], False, (255, 180, 60), 2)
