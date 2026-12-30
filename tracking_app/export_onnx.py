@@ -1,23 +1,20 @@
-"""Regenerate app ONNX checkpoints from the existing YOLO training weights."""
+"""Regenerate app ONNX checkpoints from the YOLO training weights listed under "export" in models.json."""
 from pathlib import Path
 
-from .config import ROOT
-
-SOURCES = (
-    ROOT / "tracking_app/models/vehicle/yolo11n.pt",
-    ROOT / "weights/turning/T1_yolo11m_640_det/best_yolo11m.pt",
-    ROOT / "tracking_app/models/plate/plate_yolo11s.pt",
-)
+from tracking_app.common.files import read_json
+from tracking_app.config import CATALOG, ROOT
 
 
 def main() -> None:
     from ultralytics import YOLO
 
-    for source in SOURCES:
+    options = read_json(CATALOG)["export"]
+    for name in options["sources"]:
+        source = ROOT / name
         if not source.is_file():
             raise FileNotFoundError(source)
-        output = Path(YOLO(str(source)).export(format="onnx", imgsz=640,
-                                               dynamic=False, simplify=True, opset=17))
+        output = Path(YOLO(str(source)).export(format="onnx", imgsz=options["imgsz"], dynamic=False, simplify=True,
+                                               opset=options["opset"]))
         print(f"{source.name} -> {output}")
 
 

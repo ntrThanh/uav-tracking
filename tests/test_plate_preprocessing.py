@@ -5,7 +5,7 @@ import json
 
 import numpy as np
 
-from tracking_app.config import Settings
+from tracking_app.bootstrap import build_settings
 from tracking_app.ocr.preprocess import create_preprocessor
 from tracking_app.storage import SessionStore
 
@@ -13,7 +13,7 @@ from tracking_app.storage import SessionStore
 def test_inspection_stages_match_ocr_inputs():
     crop = np.arange(40 * 80 * 3, dtype=np.uint8).reshape(40, 80, 3)
     for mode, attempts in (("none", 1), ("clahe", 1), ("auto", 2)):
-        settings = Settings.from_dict({"ocr_backend": "none", "ocr_preprocess_mode": mode,
+        settings = build_settings({"ocr_backend": "none", "ocr_preprocess_mode": mode,
                                        "ocr_upscale": 2, "ocr_sharpen": .5})
         preprocessor = create_preprocessor(settings)
         stages = list(preprocessor.stages(crop))

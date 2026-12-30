@@ -7,11 +7,18 @@ import cv2
 import numpy as np
 import pytest
 
-from tracking_app.engine.schema import (Detection, DetectionResult, Frame, FrameMetadata, ModelMetadata,
-                                        Track, TrackingResult)
+from tracking_app.engine.schema import (
+    Detection,
+    DetectionResult,
+    Frame,
+    FrameMetadata,
+    ModelMetadata,
+    Track,
+    TrackingResult,
+)
+from tracking_app.ocr import PreprocessedReader, reading_order
 from tracking_app.ocr.plate_format import vietnam_format
-from tracking_app.ocr.readers import PreprocessedReader, reading_order
-from tracking_app.pipeline import InferencePipeline
+from tracking_app.pipeline import InferencePipeline, LocalPlateStage, PlateBudget, PlateSchedule
 
 
 @pytest.mark.parametrize("raw, expected", [
@@ -34,7 +41,7 @@ def test_vietnam_plate_format(raw, expected):
 
 
 def test_normalize_plate_reads_d_with_stroke_as_d():
-    from tracking_app.ocr.readers import normalize_plate
+    from tracking_app.ocr import normalize_plate
     assert normalize_plate("29-MĐ 123.45") == "29MD12345"
     assert vietnam_format(normalize_plate("29-mđ 123.45")) == ("29MD12345", True)
 
@@ -104,9 +111,8 @@ class _OCR:
 def test_plate_pass_skips_small_and_settled_vehicles_and_rotates_the_rest():
     boxes = {1: (0, 0, 100, 100), 2: (100, 0, 160, 50), 3: (200, 100, 280, 190), 4: (0, 150, 20, 170)}
     plate, ocr = _Plate(), _OCR()
-    pipeline = InferencePipeline(_Vehicle(), _Tracker(boxes), plate, ocr, plate_interval=1,
-                                 plate_max_per_frame=2, plate_min_vehicle_size=32, plate_settle_reads=2,
-                                 plate_margin=0.1)
+    pipeline = InferencePipeline(_Vehicle(), _Tracker(boxes), LocalPlateStage(plate, ocr, margin=0.1),
+                                 PlateSchedule(PlateBudget(max_per_frame=2, min_vehicle_size=32, settle_reads=2)))
     for frame_id in range(4):
         pipeline.process(_frame(frame_id))
     # Track 4 is too small. Two vehicles per pass; the unvisited one goes next; settled ones stop.
@@ -119,14 +125,14 @@ def test_plate_pass_skips_small_and_settled_vehicles_and_rotates_the_rest():
 
 
 def test_invalid_fallback_reads_never_settle_a_track():
-    from tracking_app.ocr.readers import FormattedRead
+    from tracking_app.ocr import FormattedRead
 
     class _InvalidOCR:
         def read(self, crop): return FormattedRead("HELLO1", .45, False)
 
     plate = _Plate()
-    pipeline = InferencePipeline(_Vehicle(), _Tracker({1: (0, 0, 100, 100)}), plate, _InvalidOCR(),
-                                 plate_interval=1, plate_settle_reads=2)
+    pipeline = InferencePipeline(_Vehicle(), _Tracker({1: (0, 0, 100, 100)}), LocalPlateStage(plate, _InvalidOCR()),
+                                 PlateSchedule(PlateBudget(settle_reads=2)))
     for frame_id in range(5):
         pipeline.process(_frame(frame_id))
     assert len(plate.visits) == 5  # still searched every pass: invalid reads do not count
@@ -179,6 +185,6 @@ def test_frame_source_prefetches_and_skips_strided_frames(tmp_path):
     # Stopping early releases the reader thread.
     source = FrameSource(str(video), "s", "video")
     with source:
-        for frame in source:
+        for _frame in source:
             break
     assert source._capture is None

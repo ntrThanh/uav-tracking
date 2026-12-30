@@ -2,8 +2,8 @@
 from __future__ import annotations
 
 import tkinter as tk
+from collections.abc import Callable
 from tkinter import messagebox, ttk
-from typing import Callable
 
 import cv2
 import numpy as np
@@ -11,7 +11,9 @@ from PIL import Image, ImageTk
 
 from tracking_app.counting import CountLine
 from tracking_app.i18n import _, error_text
-from tracking_app.overlay import draw_count_line
+from tracking_app.rendering import draw_count_line
+
+from . import theme
 
 
 class LineDialog:
@@ -31,7 +33,7 @@ class LineDialog:
         ttk.Label(bar, text=_("Drag across the road"), style="Section.TLabel").pack(side="left")
         ttk.Button(bar, text=_("Save"), style="Primary.TButton", command=self._save).pack(side="right")
         ttk.Button(bar, text=_("Remove"), command=self._remove).pack(side="right", padx=8)
-        self.canvas = tk.Canvas(self.window, bg="#101C18", highlightthickness=0, cursor="crosshair")
+        self.canvas = tk.Canvas(self.window, bg=theme.VIDEO_BG, highlightthickness=0, cursor="crosshair")
         self.canvas.pack(fill="both", expand=True)
         self.canvas.bind("<Configure>", lambda _event: self._draw())
         self.canvas.bind("<Button-1>", self._press)

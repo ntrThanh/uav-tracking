@@ -1,0 +1,15 @@
+# Coding conventions of the app: ruff check tracking_app
+line-length = 120
+target-version = "py310"
+extend-exclude = ["native", "models"]
+
+[lint]
+# pycodestyle, pyflakes, import order, PEP 8 names, modern syntax, likely bugs, complexity
+select = ["E", "F", "W", "I", "N", "UP", "B", "C90"]
+ignore = ["B905"]  # zip() without strict: the lengths are equal by construction.
+
+[lint.mccabe]
+max-complexity = 12
+
+[lint.isort]
+known-first-party = ["tracking_app"]

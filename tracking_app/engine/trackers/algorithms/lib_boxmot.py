@@ -54,7 +54,8 @@ class ByteTrackLibrary(BoxmotAdapter):
 
     def _native_config(self, cfg: ByteTrackLibConfig):
         from boxmot import ByteTrackConfig
-        return ByteTrackConfig(track_thresh=cfg.det_thresh, min_conf=cfg.track_low_thresh, match_thresh=cfg.match_thresh,
+        return ByteTrackConfig(track_thresh=cfg.det_thresh, min_conf=cfg.track_low_thresh,
+                               match_thresh=cfg.match_thresh,
                                max_lost_frames=int(cfg.frame_rate / 30.0 * cfg.track_buffer), min_hits=NO_OUTPUT_FILTER)
 
 
@@ -96,7 +97,8 @@ class BotSortLibrary(BoxmotAdapter):
                             new_track_thresh=cfg.new_track_thresh, match_thresh=cfg.match_thresh,
                             max_lost_frames=int(cfg.frame_rate / 30.0 * cfg.track_buffer),
                             proximity_thresh=cfg.proximity_thresh, appearance_thresh=cfg.appearance_thresh,
-                            use_cmc=cfg.cmc_method != "none", cmc_method=cfg.cmc_method if cfg.cmc_method != "none" else "sof",
+                            use_cmc=cfg.cmc_method != "none",
+                            cmc_method=cfg.cmc_method if cfg.cmc_method != "none" else "sof",
                             use_embeddings=cfg.with_reid, det_thresh=cfg.track_low_thresh, min_hits=NO_OUTPUT_FILTER,
                             second_match_thresh=SECOND_MATCH_THRESH, unconfirmed_match_thresh=UNCONFIRMED_MATCH_THRESH)
 

@@ -15,7 +15,7 @@ This package contains the inference runtime used by the desktop app. App code im
 | `trackers/` | Tracker algorithms, registry, YAML configurations, and optional ReID adapter. |
 
 `tracking_app.pipeline.InferencePipeline` composes these pieces with the app's
-vehicle, plate, tracking, and OCR interfaces. `tracking_app.runner.SessionRunner`
+vehicle, plate, tracking, and OCR interfaces. `tracking_app.sessions.SessionRunner`
 owns the active source, persistence, preview, and UI snapshot. The research
 `src/engine` remains separate for its CLI and rule pipelines.
 

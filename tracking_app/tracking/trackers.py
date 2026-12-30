@@ -1,13 +1,14 @@
 """Tracker adapter factory backed by the app's local tracker registry."""
 from __future__ import annotations
 
-from typing import Callable, Protocol
+from collections.abc import Callable
+from typing import Protocol
 
-from tracking_app.engine.models import ModelRegistry
+from tracking_app.catalog import registry
+from tracking_app.common.registry import Registry
+from tracking_app.config import TUNING, Settings
 from tracking_app.engine.schema import DetectionResult, Frame, TrackingResult
 from tracking_app.engine.tracking import TrackerAdapter
-
-from tracking_app.config import CATALOG, Settings
 
 
 class VehicleTracker(Protocol):
@@ -15,32 +16,20 @@ class VehicleTracker(Protocol):
     def close(self) -> None: ...
 
 
-Factory = Callable[[Settings], VehicleTracker]
-_BACKENDS: dict[str, Factory] = {}
-
-
-def register_backend(name: str, factory: Factory) -> None:
-    if name in _BACKENDS:
-        raise ValueError(f"Tracker backend already registered: {name}")
-    _BACKENDS[name] = factory
-
-
-def available_backends() -> tuple[str, ...]:
-    return tuple(sorted(_BACKENDS))
+_BACKENDS: Registry[Callable[[Settings], VehicleTracker]] = Registry("tracker_backend")
+register_backend = _BACKENDS.register
+available_backends = _BACKENDS.names
 
 
 def create_tracker(settings: Settings) -> VehicleTracker:
-    try:
-        return _BACKENDS[settings.tracker_backend](settings)
-    except KeyError as exc:
-        raise ValueError(f"Unknown tracker backend: {settings.tracker_backend}") from exc
+    return _BACKENDS.get(settings.tracker_backend)(settings)
 
 
 def _engine(settings: Settings) -> VehicleTracker:
-    model = ModelRegistry.from_json(CATALOG).get(settings.vehicle_model)
-    # frame_rate 0 means auto; SessionRunner resolves it from the source, other callers get 30.
-    return TrackerAdapter(settings.tracker, model.classes, frame_rate=settings.frame_rate or 30,
-                          det_thresh=settings.track_threshold)
+    classes = registry().get(settings.vehicle_model).classes
+    # 0 means automatic; a session replaces it with the rate of its source, other callers get the usual rate.
+    frame_rate = settings.frame_rate or TUNING.tracking.default_frame_rate
+    return TrackerAdapter(settings.tracker, classes, frame_rate=frame_rate, det_thresh=settings.track_threshold)
 
 
 register_backend("engine", _engine)

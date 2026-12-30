@@ -29,7 +29,7 @@ class ByteTrackConfig(TrackerConfig):
     match_thresh: float = 0.8
     track_buffer: int = 30
 
-    def with_det_thresh(self, value: float) -> "ByteTrackConfig":
+    def with_det_thresh(self, value: float) -> ByteTrackConfig:
         """new_track_thresh keeps its distance to the high threshold, capped at MAX_NEW_TRACK_THRESH."""
         margin = self.new_track_thresh - self.det_thresh
         new_track = max(value, min(value + margin, MAX_NEW_TRACK_THRESH))

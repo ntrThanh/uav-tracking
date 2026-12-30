@@ -9,8 +9,11 @@ import cv2
 import numpy as np
 from PIL import Image, ImageTk
 
+from tracking_app.config import TUNING
 from tracking_app.i18n import _, class_label, error_text
-from tracking_app.heatmap import COLORMAP, MODE_LABELS, MODES, HeatmapOptions
+from tracking_app.reporting import COLORMAP, MODE_LABELS, MODES, HeatmapOptions, build_heatmap
+
+from . import theme
 
 
 class HeatmapWindow:
@@ -27,13 +30,14 @@ class HeatmapWindow:
         controls = ttk.Frame(self.window, padding=12)
         controls.pack(fill="x")
         self.modes = {_(MODE_LABELS[mode]): mode for mode in MODES}
-        self.classes = {_("All vehicles"): None, **{class_label(name): name for name in store.session_classes(session_id)}}
+        self.classes = {_("All vehicles"): None,
+                        **{class_label(name): name for name in store.session_classes(session_id)}}
         self.mode = tk.StringVar(value=next(iter(self.modes)))
         self.vehicle_class = tk.StringVar(value=next(iter(self.classes)))
         self.start = tk.StringVar()
         self.end = tk.StringVar()
-        self.opacity = tk.DoubleVar(value=0.65)
-        self.slow_speed = tk.StringVar(value="0.3")
+        self.opacity = tk.DoubleVar(value=TUNING.heatmap.opacity)
+        self.slow_speed = tk.StringVar(value=str(TUNING.heatmap.slow_speed))
         slow_field = ttk.Entry(controls, textvariable=self.slow_speed, width=6)
         fields = (
             (_("Show"), ttk.Combobox(controls, textvariable=self.mode, state="readonly", width=30,
@@ -59,7 +63,7 @@ class HeatmapWindow:
             row=1, column=len(fields), padx=(6, 8))
         ttk.Button(controls, text=_("Save image"), command=self._save).grid(row=1, column=len(fields) + 1)
 
-        self.canvas = tk.Label(self.window, bg="#101C18", fg="#90A59A", text="")
+        self.canvas = tk.Label(self.window, bg=theme.VIDEO_BG, fg=theme.VIDEO_TEXT, text="")
         self.canvas.pack(fill="both", expand=True, padx=12)
         self.canvas.bind("<Configure>", lambda _e: self._show())
         self.info = tk.StringVar()
@@ -80,7 +84,7 @@ class HeatmapWindow:
         classes = tuple(filter(None, (self.classes[self.vehicle_class.get()],)))
         return HeatmapOptions(mode=mode, classes=classes, start_s=number(self.start.get()),
                               end_s=number(self.end.get()), opacity=float(self.opacity.get()),
-                              slow_speed=float(self.slow_speed.get() or 0.3))
+                              slow_speed=float(self.slow_speed.get() or TUNING.heatmap.slow_speed))
 
     def _schedule(self) -> None:
         # The opacity slider fires continuously; recompute once it settles.
@@ -96,7 +100,7 @@ class HeatmapWindow:
                 widget.grid() if options.mode == "slow" else widget.grid_remove()
             self.window.config(cursor="watch")
             self.window.update_idletasks()
-            result, image = self.store.build_heatmap(self.session_id, options, legend=False)
+            result, image = build_heatmap(self.store, self.session_id, options, legend=False)
         except Exception as exc:
             messagebox.showerror(_("Heatmap"), error_text(str(exc)), parent=self.window)
             return
@@ -127,6 +131,6 @@ class HeatmapWindow:
                                             filetypes=[("PNG", "*.png"), ("JPEG", "*.jpg")])
         if path:
             # The saved file also carries its scale, because it leaves this window.
-            _result, image = self.store.build_heatmap(self.session_id, self._options())
+            _result, image = build_heatmap(self.store, self.session_id, self._options())
             Image.fromarray(cv2.cvtColor(image, cv2.COLOR_BGR2RGB)).save(Path(path))
             self.info.set(f"{_('Saved')}: {path}")

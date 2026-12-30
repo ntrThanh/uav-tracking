@@ -1,21 +1,30 @@
 """Core engine tests: no weights, GPU, camera or external service required."""
 from __future__ import annotations
 
-from dataclasses import replace
 from pathlib import Path
 
 import numpy as np
 import pytest
 
-from src.engine.config import build_session, load_config
+from src.engine.config import load_config
 from src.engine.detectors import BaseDetector, LegacyTorchDetector, OnnxDetector
-from src.engine.graph import NodeSpec, PipelineGraph, PipelineSession, RuleNode, SignalNode, TrackerNode, SinkNode
 from src.engine.events import JsonlSink
+from src.engine.graph import NodeSpec, PipelineGraph, PipelineSession, RuleNode, SinkNode, TrackerNode
 from src.engine.models import ModelRegistry
 from src.engine.rules import RuleEngine
 from src.engine.runtime import UnsupportedBackendError, choose_pytorch, device_candidates, require_supported
-from src.engine.schema import (Detection, DetectionResult, Event, Frame, FrameMetadata, ModelMetadata, Track,
-                               TrackingResult, detections_from_numpy, detections_to_numpy, tracks_from_numpy)
+from src.engine.schema import (
+    Detection,
+    DetectionResult,
+    Frame,
+    FrameMetadata,
+    ModelMetadata,
+    Track,
+    TrackingResult,
+    detections_from_numpy,
+    detections_to_numpy,
+    tracks_from_numpy,
+)
 from src.engine.tracking import TrackerAdapter
 
 
@@ -172,7 +181,8 @@ def test_two_streams_have_independent_state(tmp_path):
         assert b["track"].frame.source_id == "two"
         assert one.metrics.frames == two.metrics.frames == 1
     finally:
-        one.close();two.close()
+        one.close()
+        two.close()
 
 
 def test_example_configs_validate_without_loading_models():

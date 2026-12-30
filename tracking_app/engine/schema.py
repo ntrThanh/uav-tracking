@@ -119,6 +119,7 @@ class ModelMetadata:
     classes: dict[int, str]
     version: str = "1"
     checksum: str | None = None
+    label: str = ""
     preprocess: dict[str, Any] = field(default_factory=dict)
     postprocess: dict[str, Any] = field(default_factory=dict)
 

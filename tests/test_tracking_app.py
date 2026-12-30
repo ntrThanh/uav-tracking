@@ -3,31 +3,37 @@ from __future__ import annotations
 
 import json
 import os
-from pathlib import Path
 import subprocess
 import sys
 import time
 import types
 import zipfile
 from dataclasses import asdict
+from pathlib import Path
 
 import cv2
 import numpy as np
 
+from tracking_app.bootstrap import build_settings, load_settings
+from tracking_app.config import Settings, paths
 from tracking_app.engine.schema import Detection, DetectionResult, Frame, Track, TrackingResult
-from tracking_app.config import Settings
-from tracking_app.ocr import normalize_plate
-from tracking_app.ocr.readers import PaddleOCRReader
-from tracking_app.ocr.readers import PreprocessedReader
-from tracking_app.ocr.preprocess import create_preprocessor
-from tracking_app.pipeline import InferencePipeline, PlateRead
-from tracking_app.pipeline import create_pipeline
-from tracking_app.vehicle import register_backend as register_vehicle
-from tracking_app.plate import register_backend as register_plate
-from tracking_app.tracking import register_backend as register_tracker
+from tracking_app.ocr import PreprocessedReader, create_preprocessor, normalize_plate
 from tracking_app.ocr import register_backend as register_ocr
-from tracking_app.runner import SessionRunner
+from tracking_app.ocr.paddle_sdk import PaddleOCRReader
+from tracking_app.pipeline import (
+    InferencePipeline,
+    LocalPlateStage,
+    PlateBudget,
+    PlateRead,
+    PlateSchedule,
+    create_pipeline,
+)
+from tracking_app.plate import register_backend as register_plate
+from tracking_app.reporting import export_workbook
+from tracking_app.sessions import SessionRunner
 from tracking_app.storage import SessionStore
+from tracking_app.tracking import register_backend as register_tracker
+from tracking_app.vehicle import register_backend as register_vehicle
 
 
 def test_app_engine_imports_without_research_src(tmp_path):
@@ -37,13 +43,14 @@ def test_app_engine_imports_without_research_src(tmp_path):
     environment["PYTHONPATH"] = str(tmp_path)
     code = """
 import importlib.util
-from tracking_app.config import CATALOG, Settings
+from tracking_app.bootstrap import build_settings
+from tracking_app.config import CATALOG
 from tracking_app.engine.models import ModelRegistry
 from tracking_app.engine.trackers import available_trackers, load_config
 from tracking_app.pipeline import create_pipeline
 
 assert importlib.util.find_spec('src') is None
-settings = Settings.from_dict({'ocr_backend': 'none', 'device': 'cpu'})
+settings = build_settings({'ocr_backend': 'none', 'device': 'cpu'})
 models = ModelRegistry.from_json(CATALOG)
 assert models.path(settings.vehicle_model).is_file()
 assert models.path(settings.plate_model).is_file()
@@ -98,9 +105,9 @@ def test_video_completes_and_trajectory_persists(tmp_path, monkeypatch):
 
     store = SessionStore(tmp_path / "sessions.sqlite3")
     runner = SessionRunner(store, pipeline_factory=lambda settings: FakePipeline())
-    settings = Settings.from_dict({"ocr_backend": "none", "plate_interval": 1})
+    settings = build_settings({"ocr_backend": "none", "plate_interval": 1})
     store.start("test", "video", "tiny.avi", "2026-01-01T00:00:00Z", json.dumps({}))
-    runner._run("test", "video", str(video), settings)
+    runner.run("test", "video", str(video), settings)
     assert runner.snapshot()["status"] == "completed"
     assert runner.snapshot()["frames"] == 3
     assert runner.snapshot()["plates"] == 1
@@ -128,7 +135,7 @@ def test_video_completes_and_trajectory_persists(tmp_path, monkeypatch):
     assert trajectory_image.shape[:2] == (48, 64)
     assert trajectory_image[0, 0].mean() > 75  # Background comes from the final video frame.
     assert not np.array_equal(trajectory_image[30, 20], trajectory_image[0, 0])
-    workbook = store.export_excel("test", tmp_path / "tracking.xlsx")
+    workbook = export_workbook(store, "test", tmp_path / "tracking.xlsx")
     assert (tmp_path / "tracking_evidence/1_trajectory.jpg").is_file()
     assert (tmp_path / "tracking_evidence/1_vehicle.jpg").is_file()
     assert (tmp_path / "tracking_evidence/1_plate.jpg").is_file()
@@ -146,7 +153,7 @@ def test_plate_normalization():
 
 
 def test_ocr_preprocessing_resizes_and_retries_with_clahe():
-    settings = Settings.from_dict({"ocr_backend": "none", "ocr_upscale": 2,
+    settings = build_settings({"ocr_backend": "none", "ocr_upscale": 2,
                                    "ocr_preprocess_mode": "auto"})
     seen = []
     class Reader:
@@ -161,42 +168,39 @@ def test_ocr_preprocessing_resizes_and_retries_with_clahe():
     assert not np.array_equal(seen[0], seen[1])
     import pytest
     with pytest.raises(ValueError, match="ocr_upscale"):
-        Settings.from_dict({"ocr_upscale": 5})
+        build_settings({"ocr_upscale": 5})
 
 
-def test_each_settings_section_saves_and_resets_only_its_fields(monkeypatch):
-    from tracking_app.ui import desktop
-    from tracking_app.ui.layout import GROUP_FIELDS
+def test_each_settings_section_saves_and_resets_only_its_fields():
+    from tracking_app.ui.fields import ADVANCED_GROUPS, MODEL_KEYS
+    from tracking_app.ui.settings_form import SettingsForm
 
     class Var:
         def __init__(self, value): self.value = str(value)
         def get(self): return self.value
         def set(self, value): self.value = str(value)
 
-    fields = [field for group in GROUP_FIELDS.values() for field in group]
+    fields = [*MODEL_KEYS, *(key for group in ADVANCED_GROUPS for key in group.keys)]
     assert len(fields) == len(set(fields)) == len(asdict(Settings()))
-    base = Settings.from_dict({})
-    app = types.SimpleNamespace(settings=base,
-                                vars={key: Var(value) for key, value in asdict(base).items()},
-                                message=Var(""))
-    saved = []
-    monkeypatch.setattr(desktop, "save_settings", saved.append)
-    app.vars["confidence"].set("0.48")
-    app.vars["plate_iou"].set("0.42")
-    app.vars["ocr_upscale"].set("3")  # Unsaved change in another section.
-    desktop.DesktopApp._save_group(app, "detection")
+    saved, base = [], build_settings({})
+    form = SettingsForm(base, variable=Var, save=saved.append)
+    detection = next(group for group in ADVANCED_GROUPS if group.name == "detection").keys
+    form.vars["confidence"].set("0.48")
+    form.vars["plate_iou"].set("0.42")
+    form.vars["ocr_upscale"].set("3")  # Unsaved change in another section.
+    form.save(detection)
     assert saved[0].confidence == .48 and saved[0].plate_iou == .42
     assert saved[0].ocr_upscale == base.ocr_upscale
-    assert app.vars["ocr_upscale"].get() == "3"
-    desktop.DesktopApp._reset_group(app, "detection")
-    assert app.vars["confidence"].get() == str(Settings().confidence)
-    assert app.vars["plate_iou"].get() == str(Settings().plate_iou)
-    assert app.vars["ocr_upscale"].get() == "3"
+    assert form.get("ocr_upscale") == "3"
+    form.reset(detection)
+    assert form.get("confidence") == str(Settings().confidence)
+    assert form.get("plate_iou") == str(Settings().plate_iou)
+    assert form.get("ocr_upscale") == "3"
 
 
 def test_vehicle_and_plate_iou_settings_are_independent(monkeypatch):
-    import tracking_app.vehicle.detectors as vehicle_module
     import tracking_app.plate.detectors as plate_module
+    import tracking_app.vehicle.detectors as vehicle_module
     captured = {}
     def vehicle_builder(model_id, registry, device):
         captured["vehicle"] = registry.get(model_id).postprocess
@@ -206,19 +210,17 @@ def test_vehicle_and_plate_iou_settings_are_independent(monkeypatch):
         return object()
     monkeypatch.setattr(vehicle_module, "build_detector", vehicle_builder)
     monkeypatch.setattr(plate_module, "build_detector", plate_builder)
-    settings = Settings.from_dict({"iou": .7, "plate_iou": .4})
+    settings = build_settings({"iou": .7, "plate_iou": .4})
     vehicle_module._engine(settings)
-    plate_module.EnginePlateDetector(settings)
+    plate_module._engine(settings)
     assert captured["vehicle"]["iou"] == .7
     assert captured["plate"]["iou"] == .4
 
 
 def test_existing_settings_keep_their_previous_shared_iou(tmp_path, monkeypatch):
-    import tracking_app.config as config
-    path = tmp_path / "settings.json"
-    path.write_text(json.dumps({"iou": .73}), encoding="utf-8")
-    monkeypatch.setattr(config, "SETTINGS", path)
-    loaded = config.load_settings()
+    (tmp_path / "settings.json").write_text(json.dumps({"iou": .73}), encoding="utf-8")
+    monkeypatch.setattr(paths, "DATA_DIR", tmp_path)
+    loaded = load_settings()
     assert loaded.iou == loaded.plate_iou == .73
 
 
@@ -230,7 +232,8 @@ def test_replaceable_pipeline_components_and_plate_interval():
     class Tracker:
         def update(self, frame, detections):
             assert detections.detections[0].class_name == "car"
-            return TrackingResult(frame.meta, (Track(1, (10, 10, 30, 30), .9, 4, "car", "active", frame.meta.timestamp),), "fake")
+            track = Track(1, (10, 10, 30, 30), .9, 4, "car", "active", frame.meta.timestamp)
+            return TrackingResult(frame.meta, (track,), "fake")
         def close(self): pass
     class Plate:
         calls = 0
@@ -245,7 +248,8 @@ def test_replaceable_pipeline_components_and_plate_interval():
             return ("59A12345", .9)
 
     plate = Plate()
-    pipeline = InferencePipeline(Vehicle(), Tracker(), plate, OCR(), plate_interval=2)
+    pipeline = InferencePipeline(Vehicle(), Tracker(), LocalPlateStage(plate, OCR()),
+                                 PlateSchedule(PlateBudget(interval=2)))
     image = np.zeros((48, 64, 3), np.uint8)
     from tracking_app.engine.schema import FrameMetadata
     with pipeline:
@@ -280,7 +284,8 @@ def test_plate_evidence_is_available_when_ocr_cannot_read_text():
     class OCR:
         def read(self, crop): return None
     frame = Frame(np.zeros((48, 64, 3), np.uint8), FrameMetadata("cam", 0, 0., 64, 48))
-    with InferencePipeline(Vehicle(), Tracker(), Plate(), OCR(), 1) as pipeline:
+    plates = LocalPlateStage(Plate(), OCR())
+    with InferencePipeline(Vehicle(), Tracker(), plates, PlateSchedule(PlateBudget())) as pipeline:
         _, reads = pipeline.process(frame)
     assert len(reads) == 1
     assert reads[0].text == "" and reads[0].bbox == (12, 20, 24, 27)
@@ -303,7 +308,7 @@ def test_backend_registry_accepts_replacements_without_engine_model_ids():
     register_tracker("test_tracker", lambda settings: Tracker())
     register_plate("test_plate", lambda settings: Plate())
     register_ocr("test_ocr", lambda settings: OCR())
-    settings = Settings.from_dict({"vehicle_backend": "test_vehicle", "vehicle_model": "custom_vehicle",
+    settings = build_settings({"vehicle_backend": "test_vehicle", "vehicle_model": "custom_vehicle",
                                    "plate_backend": "test_plate", "plate_model": "custom_plate",
                                    "tracker_backend": "test_tracker", "tracker": "custom_tracker",
                                    "ocr_backend": "test_ocr"})
@@ -315,10 +320,10 @@ def test_backend_registry_accepts_replacements_without_engine_model_ids():
 
 
 def test_app_model_catalog_is_onnx_only():
-    from tracking_app.engine.models import ModelRegistry
     from tracking_app.config import CATALOG
+    from tracking_app.engine.models import ModelRegistry
     registry = ModelRegistry.from_json(CATALOG)
-    for model in registry._models.values():
+    for model in registry.models():
         assert model.runtime == "onnxruntime"
         assert registry.path(model.model_id).suffix == ".onnx"
 
@@ -332,7 +337,7 @@ def test_paddle_ocr_uses_onnx_runtime_and_combines_plate_lines(monkeypatch):
         def __init__(self, **kwargs): captured.update(kwargs)
         def predict(self, image): return [FakeResult()]
     monkeypatch.setitem(sys.modules, "paddleocr", types.SimpleNamespace(PaddleOCR=FakePaddle))
-    reader = PaddleOCRReader(Settings.from_dict({"device": "cpu"}))
+    reader = PaddleOCRReader(build_settings({"device": "cpu"}))
     assert captured["engine"] == "onnxruntime"
     assert captured["text_recognition_model_name"] == "latin_PP-OCRv5_mobile_rec"
     assert captured["text_detection_model_dir"].endswith("PP-OCRv5_mobile_det")
@@ -343,7 +348,7 @@ def test_local_paddle_onnx_reads_synthetic_plate():
     import pytest
     pytest.importorskip("onnxruntime")
     from tracking_app.ocr import create_reader
-    settings = Settings.from_dict({"device": "cpu"})
+    settings = build_settings({"device": "cpu"})
     assert settings.ocr_backend == "paddle_onnx_direct"
     image = np.full((100, 280, 3), 255, np.uint8)
     cv2.putText(image, "59A-123.45", (6, 67), cv2.FONT_HERSHEY_SIMPLEX, 1.1, (0, 0, 0), 2)

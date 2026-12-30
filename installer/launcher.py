@@ -16,18 +16,21 @@ def self_test(video: str, report: str) -> int:
     import tempfile
     from dataclasses import replace
 
-    from tracking_app.config import CATALOG, DATA_DIR, Settings
-    from tracking_app.engine.models import ModelRegistry
+    from tracking_app import catalog
+    from tracking_app.bootstrap import build_settings
+    from tracking_app.config import TUNING, paths
+    from tracking_app.counting import CountLine
     from tracking_app.engine.trackers import available_trackers
-    from tracking_app.runner import SessionRunner
+    from tracking_app.engine.trackers.registry import is_installed
+    from tracking_app.reporting import FORMATS, export_session
+    from tracking_app.sessions import SessionRunner
     from tracking_app.storage import SessionStore
 
-    lines, failed = [f"data folder: {DATA_DIR}"], False
-    base = Settings.from_dict({})
-    runs = [replace(base, tracker=name) for name in available_trackers()]
-    runs += [replace(base, vehicle_model=model.model_id, vehicle_classes="car,bus,truck,motor")
-             for model in ModelRegistry.from_json(CATALOG)._models.values()
-             if model.model_id == "visdrone_yolo11m_onnx"]
+    lines, failed = [f"data folder: {paths.DATA_DIR}"], False
+    base = build_settings({})
+    runs = [replace(base, tracker=name) for name in available_trackers() if is_installed(name)]
+    runs += [replace(base, vehicle_model=model_id, vehicle_classes=catalog.vehicle_classes(model_id))
+             for model_id in TUNING.ui.scenes.values() if model_id != base.vehicle_model]
     with tempfile.TemporaryDirectory(prefix="kiểm tra ") as folder:
         store = SessionStore(Path(folder) / "sessions.sqlite3")
         for settings in runs:
@@ -42,12 +45,12 @@ def self_test(video: str, report: str) -> int:
             failed |= not good
             lines.append(f"{'OK  ' if good else 'FAIL'} {settings.vehicle_model} + {settings.tracker}: "
                          f"{state['frames']} frames, {tracks} tracks, {state['error'] or 'no error'}")
-        from tracking_app.counting import CountLine
-        from tracking_app.exports import FORMATS, export_session
         session = next(row["id"] for row in store.sessions() if store.time_range(row["id"]))
         store.set_count_line(session, CountLine(0.0, 0.5, 1.0, 0.5))
         for path in export_session(store, session, Path(folder) / "kết quả", FORMATS):
             lines.append(f"OK   {path.name}: {path.stat().st_size} bytes")
+        # Written before the folder is deleted: on Windows that fails if the app left a file open.
+        Path(report).write_text("\n".join(lines) + "\n", encoding="utf-8")
     import tkinter
     root = tkinter.Tk()
     lines.append(f"OK   Tk {root.tk.call('info', 'patchlevel')}")
@@ -62,16 +65,17 @@ def main() -> int:
         try:
             return self_test(sys.argv[2], sys.argv[3])
         except Exception:
-            Path(sys.argv[3]).write_text(traceback.format_exc(), encoding="utf-8")
+            with open(sys.argv[3], "a", encoding="utf-8") as report:
+                report.write(traceback.format_exc())
             return 1
     log_path = None
     try:
-        from tracking_app.config import DATA_DIR
-        DATA_DIR.mkdir(parents=True, exist_ok=True)
-        log_path = DATA_DIR / "app.log"
+        from tracking_app.config import paths
+        paths.DATA_DIR.mkdir(parents=True, exist_ok=True)
+        log_path = paths.DATA_DIR / "app.log"
         logging.basicConfig(filename=log_path, encoding="utf-8", level=logging.WARNING,
                             format="%(asctime)s %(levelname)s %(name)s: %(message)s")
-        from tracking_app.ui.desktop import main as run_app
+        from tracking_app.ui import run_app
         run_app()
         return 0
     except Exception as exc:

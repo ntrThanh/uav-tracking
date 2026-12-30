@@ -5,12 +5,20 @@ The official PaddleOCR adapter remains available as ``paddleocr_onnx``.
 """
 from __future__ import annotations
 
+from pathlib import Path
+
 import cv2
 import numpy as np
+import onnxruntime as ort
 import yaml
 
-from tracking_app.config import Settings
-from .readers import normalize_plate, reading_order
+from tracking_app.config import TUNING, Settings
+from tracking_app.engine.runtime import providers_for, session_options
+
+from .text import is_plate_length, normalize_plate, reading_order
+
+DETECTOR_STEP = 32  # The detector halves the image five times, so its sides must be multiples of 32.
+MIN_BLOB_SIDE = 3
 
 
 def _ordered_corners(box: np.ndarray) -> np.ndarray:
@@ -44,37 +52,42 @@ def _straighten(image: np.ndarray, box: np.ndarray) -> np.ndarray | None:
     return cv2.rotate(line, cv2.ROTATE_90_COUNTERCLOCKWISE) if height >= 1.5 * width else line
 
 
+def _read_description(folder: Path) -> dict:
+    return yaml.safe_load((folder / "inference.yml").read_text(encoding="utf-8"))
+
+
+def _preprocessing(description: dict) -> dict[str, dict]:
+    """Image preparation the model was exported with: operation name -> its options."""
+    return {name: options or {} for step in description["PreProcess"]["transform_ops"]
+            for name, options in step.items()}
+
+
 class PaddleONNXReader:
     def __init__(self, settings: Settings) -> None:
-        import onnxruntime as ort
-        from tracking_app.engine.runtime import providers_for, session_options
-
-        selected = providers_for(settings.device)
-        options = session_options()
-        self.detector = ort.InferenceSession(str(settings.ocr_detection_dir + "/inference.onnx"), options,
-                                             providers=selected)
-        self.recognizer = ort.InferenceSession(str(settings.ocr_model_dir + "/inference.onnx"), options,
-                                               providers=selected)
+        detector_dir, recognizer_dir = Path(settings.ocr_detection_dir), Path(settings.ocr_model_dir)
+        providers, options = providers_for(settings.device), session_options()
+        self.detector = ort.InferenceSession(str(detector_dir / "inference.onnx"), options, providers=providers)
+        self.recognizer = ort.InferenceSession(str(recognizer_dir / "inference.onnx"), options, providers=providers)
         self.detector_input = self.detector.get_inputs()[0].name
         self.recognizer_input = self.recognizer.get_inputs()[0].name
-        with open(settings.ocr_model_dir + "/inference.yml", encoding="utf-8") as stream:
-            metadata = yaml.safe_load(stream)
-        self.characters = ["", *metadata["PostProcess"]["character_dict"], " "]
+        steps = _preprocessing(_read_description(detector_dir))
+        self.longest_side = int(steps["DetResizeForTest"]["resize_long"])
+        self.mean, self.std = (np.array(steps["NormalizeImage"][key], np.float32) for key in ("mean", "std"))
+        description = _read_description(recognizer_dir)
+        _channels, self.line_height, self.line_width = _preprocessing(description)["RecResizeImg"]["image_shape"]
+        self.characters = ["", *description["PostProcess"]["character_dict"], " "]
         self.minimum = settings.ocr_confidence
         self.text_threshold = settings.ocr_text_threshold
         self.box_threshold = settings.ocr_box_threshold
         self.unclip_ratio = settings.ocr_unclip_ratio
 
-    @staticmethod
-    def _prepare_detection(image: np.ndarray) -> tuple[np.ndarray, float, float]:
+    def _prepare_detection(self, image: np.ndarray) -> tuple[np.ndarray, float, float]:
         height, width = image.shape[:2]
-        scale = min(1.0, 960 / max(height, width))
-        resized_width = max(32, int(round(width * scale / 32)) * 32)
-        resized_height = max(32, int(round(height * scale / 32)) * 32)
+        scale = min(1.0, self.longest_side / max(height, width))
+        resized_width, resized_height = (
+            max(DETECTOR_STEP, int(round(side * scale / DETECTOR_STEP)) * DETECTOR_STEP) for side in (width, height))
         resized = cv2.resize(image, (resized_width, resized_height)).astype(np.float32) / 255.0
-        mean = np.array([.485, .456, .406], np.float32)
-        std = np.array([.229, .224, .225], np.float32)
-        tensor = ((resized - mean) / std).transpose(2, 0, 1)[None]
+        tensor = ((resized - self.mean) / self.std).transpose(2, 0, 1)[None]
         return np.ascontiguousarray(tensor), width / resized_width, height / resized_height
 
     def _lines(self, image: np.ndarray) -> list[np.ndarray]:
@@ -92,7 +105,7 @@ class PaddleONNXReader:
         lines = []
         for blob in blobs:
             center, (w, h), angle = cv2.minAreaRect(blob)
-            if min(w, h) < 3:
+            if min(w, h) < MIN_BLOB_SIDE:
                 continue
             inside = np.zeros(probability.shape, np.uint8)
             cv2.fillPoly(inside, [cv2.boxPoints((center, (w, h), angle)).astype(np.int32)], 1)
@@ -102,13 +115,13 @@ class PaddleONNXReader:
             box = cv2.boxPoints((center, (w + grow, h + grow), angle)) * [sx, sy]
             box = np.clip(np.round(box), 0, [width, height]).astype(np.int32)
             lines.append(_ordered_corners(cv2.boxPoints(cv2.minAreaRect(box))))
-        return _sort_lines(lines)[:12]
+        return _sort_lines(lines)[:TUNING.ocr.max_text_lines]
 
     def _recognize(self, crop: np.ndarray) -> tuple[str, float] | None:
         height, width = crop.shape[:2]
-        target_width = min(320, max(1, int(np.ceil(48 * width / height))))
-        resized = cv2.resize(crop, (target_width, 48)).astype(np.float32) / 255.0
-        tensor = np.zeros((48, 320, 3), np.float32)
+        target_width = min(self.line_width, max(1, int(np.ceil(self.line_height * width / height))))
+        resized = cv2.resize(crop, (target_width, self.line_height)).astype(np.float32) / 255.0
+        tensor = np.zeros((self.line_height, self.line_width, 3), np.float32)
         tensor[:, :target_width] = (resized - .5) / .5
         tensor = np.ascontiguousarray(tensor.transpose(2, 0, 1)[None])
         scores = np.asarray(self.recognizer.run(None, {self.recognizer_input: tensor})[0])[0]
@@ -141,6 +154,6 @@ class PaddleONNXReader:
             if fallback and fallback[1] >= self.minimum:
                 candidates.append(fallback)
         text = "".join(item[0] for item in candidates)
-        if not 5 <= len(text) <= 12:
+        if not is_plate_length(text):
             return None
         return text, min(item[1] for item in candidates)

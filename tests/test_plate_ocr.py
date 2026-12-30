@@ -5,10 +5,10 @@ import cv2
 import numpy as np
 import pytest
 
-from tracking_app.config import Settings
+from tracking_app.bootstrap import build_settings
+from tracking_app.ocr import create_reader
 from tracking_app.ocr.onnx_direct import PaddleONNXReader, _ordered_corners, _sort_lines, _straighten
 from tracking_app.ocr.plate_format import vietnam_format
-from tracking_app.ocr.readers import create_reader
 
 
 def box(center, size, angle):
@@ -57,7 +57,8 @@ def test_layouts_and_repairs(raw, expected):
 
 @pytest.mark.parametrize("raw", [
     "00A12345", "13A12345", "91B12345",  # Not province codes.
-    "30W12345", "30J12345", "HOR41782", "HELLO1", "ZZ1234", "28MD012345", "29E1835870", "80441XX02", "", "2", "29", "29A",
+    "30W12345", "30J12345", "HOR41782", "HELLO1", "ZZ1234", "28MD012345", "29E1835870", "80441XX02",
+    "", "2", "29", "29A",
 ])
 def test_impossible_plates_are_rejected(raw):
     assert vietnam_format(raw) == (raw, False)
@@ -65,7 +66,7 @@ def test_impossible_plates_are_rejected(raw):
 
 @pytest.mark.parametrize("angle", [-20, 0, 20])
 def test_real_models_read_a_drawn_plate_at_an_angle(angle):
-    settings = Settings.from_dict({"device": "cpu"})
+    settings = build_settings({"device": "cpu"})
     plate = np.full((120, 320, 3), 40, np.uint8)
     cv2.rectangle(plate, (30, 35), (290, 85), (235, 235, 235), -1)
     cv2.putText(plate, "51A-123.45", (45, 72), cv2.FONT_HERSHEY_SIMPLEX, 1.25, (20, 20, 20), 3, cv2.LINE_AA)

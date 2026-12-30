@@ -4,6 +4,9 @@ from __future__ import annotations
 from collections import deque
 from dataclasses import dataclass
 
+from tracking_app.config import TUNING
+from tracking_app.config.tuning import OcrTuning
+
 
 @dataclass(frozen=True)
 class PlateSelection:
@@ -15,12 +18,9 @@ class PlateSelection:
 class PlateConsensus:
     """Keep a provisional first read; require repeated evidence to change it."""
 
-    WINDOW = 12
-    MIN_SWITCH_READS = 3
-    SWITCH_MARGIN = 1.2
-
-    def __init__(self) -> None:
-        self._reads: deque[PlateSelection] = deque(maxlen=self.WINDOW)
+    def __init__(self, tuning: OcrTuning = TUNING.ocr) -> None:
+        self._tuning = tuning
+        self._reads: deque[PlateSelection] = deque(maxlen=tuning.consensus_window)
         self.selection: PlateSelection | None = None
 
     def observe(self, text: str, confidence: float, frame_id: int) -> PlateSelection | None:
@@ -51,7 +51,7 @@ class PlateConsensus:
         elif text == current.text:
             if confidence > current.confidence:
                 self.selection = observation
-        elif (counts[text] >= self.MIN_SWITCH_READS and
-              scores[text] > scores.get(current.text, 0.0) * self.SWITCH_MARGIN):
+        elif (counts[text] >= self._tuning.consensus_min_switch_reads and
+              scores[text] > scores.get(current.text, 0.0) * self._tuning.consensus_switch_margin):
             self.selection = best[text]
         return self.selection

@@ -8,7 +8,7 @@ import cv2
 import numpy as np
 import pytest
 
-from tracking_app.config import Settings
+from tracking_app.bootstrap import build_settings
 from tracking_app.engine.schema import FrameMetadata, Track, TrackingResult
 from tracking_app.speed import SpeedCalibration, SpeedEstimator
 
@@ -78,12 +78,13 @@ def test_calibration_validation_and_round_trip():
     with pytest.raises(ValueError):
         SpeedCalibration(((0, 0), (10, 10), (0, 10), (10, 0)), 3, 3)  # Crossed order.
     with pytest.raises(ValueError):
-        Settings.from_dict({"speed_calibration": "{not json"})
-    assert Settings.from_dict({"speed_calibration": cal.to_json()}).speed_calibration == cal.to_json()
+        build_settings({"speed_calibration": "{not json"})
+    assert build_settings({"speed_calibration": cal.to_json()}).speed_calibration == cal.to_json()
 
 
 def test_speeding_vehicle_is_captured_and_exported(tmp_path):
-    from tracking_app.runner import SessionRunner
+    from tracking_app.reporting import export_workbook
+    from tracking_app.sessions import SessionRunner
     from tracking_app.storage import SessionStore
 
     video = tmp_path / "road.avi"
@@ -107,10 +108,10 @@ def test_speeding_vehicle_is_captured_and_exported(tmp_path):
 
     store = SessionStore(tmp_path / "sessions.sqlite3")
     runner = SessionRunner(store, pipeline_factory=lambda settings: FakePipeline())
-    settings = Settings.from_dict({"ocr_backend": "none", "speed_calibration": zone.to_json(),
+    settings = build_settings({"ocr_backend": "none", "speed_calibration": zone.to_json(),
                                    "speed_limit_kmh": 10})
     store.start("road", "video", "road.avi", "2026-01-01T00:00:00Z", json.dumps({}))
-    runner._run("road", "video", str(video), settings)
+    runner.run("road", "video", str(video), settings)
     assert runner.snapshot()["status"] == "completed", runner.snapshot()["error"]
     assert runner.snapshot()["stage_timings"]["speed"]["calls"] == 10
 
@@ -122,7 +123,7 @@ def test_speeding_vehicle_is_captured_and_exported(tmp_path):
     assert cv2.imread(str(snapshot["path"])).shape[:2] == (48, 160)
     assert "speeding" not in store.evidence("road", 2)
 
-    workbook = store.export_excel("road", tmp_path / "road.xlsx")
+    workbook = export_workbook(store, "road", tmp_path / "road.xlsx")
     assert (tmp_path / "road_evidence/1_speeding.jpg").is_file()
     with zipfile.ZipFile(workbook) as archive:
         assert b"Speeding" in archive.read("xl/workbook.xml")
@@ -140,7 +141,7 @@ def test_calibration_keeps_its_frame_size_and_checks_the_source():
                                                     "width_m": 7.0, "length_m": 30.0}))
     applies, warning = legacy.check_frame_size(640, 360)
     assert legacy.frame_size is None and applies and warning
-    assert Settings.from_dict({"speed_calibration": cal.to_json()}).speed_calibration == cal.to_json()
+    assert build_settings({"speed_calibration": cal.to_json()}).speed_calibration == cal.to_json()
 
 
 def test_homography_is_computed_once():
@@ -150,7 +151,7 @@ def test_homography_is_computed_once():
 
 
 def test_speed_is_disabled_when_the_source_size_differs_from_the_calibration(tmp_path):
-    from tracking_app.runner import SessionRunner
+    from tracking_app.sessions import SessionRunner
     from tracking_app.storage import SessionStore
 
     video = tmp_path / "road.avi"
@@ -172,10 +173,10 @@ def test_speed_is_disabled_when_the_source_size_differs_from_the_calibration(tmp
 
     store = SessionStore(tmp_path / "sessions.sqlite3")
     runner = SessionRunner(store, pipeline_factory=lambda settings: FakePipeline())
-    settings = Settings.from_dict({"ocr_backend": "none", "speed_calibration": zone.to_json(),
+    settings = build_settings({"ocr_backend": "none", "speed_calibration": zone.to_json(),
                                    "speed_limit_kmh": 10})
     store.start("road", "video", "road.avi", "2026-01-01T00:00:00Z", json.dumps({}))
-    runner._run("road", "video", str(video), settings)
+    runner.run("road", "video", str(video), settings)
     state = runner.snapshot()
     assert state["status"] == "completed", state["error"]
     assert "Speed estimation disabled" in state["warning"]

@@ -9,7 +9,15 @@ from dataclasses import dataclass
 import numpy as np
 import pytest
 
-from src.trackers import FrameContext, Tracker, TrackerConfig, TrackingAlgorithm, available_trackers, load_config, register
+from src.trackers import (
+    FrameContext,
+    Tracker,
+    TrackerConfig,
+    TrackingAlgorithm,
+    available_trackers,
+    load_config,
+    register,
+)
 from src.trackers.base import track_rows
 from src.trackers.core.association import iou_matrix, linear_assignment
 from src.trackers.core.motion import XYAHMotion, XYSRMotion, XYWHMotion
@@ -84,7 +92,7 @@ def test_track_survives_a_short_gap(name):
     tracker = make(name)
     for t in range(10):
         before = tracker.update(two_objects(t), FRAME)
-    for t in range(10, 13):
+    for _ in range(10, 13):
         tracker.update(np.zeros((0, 6)), FRAME)
     after = None
     for t in range(13, 20):
