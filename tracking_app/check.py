@@ -7,6 +7,7 @@ from pathlib import Path
 from tracking_app.engine.models import ModelRegistry
 
 from .config import CATALOG, Settings
+from .counting import native_error
 
 
 def check() -> list[str]:
@@ -14,6 +15,8 @@ def check() -> list[str]:
     for name in ("tkinter", "PIL", "cv2", "numpy", "scipy", "yaml", "onnxruntime"):
         if importlib.util.find_spec(name) is None:
             problems.append(f"Missing Python module: {name}")
+    if native_error():
+        problems.append(native_error())
     settings = Settings.from_dict({})
     registry = ModelRegistry.from_json(CATALOG)
     for model_id in (settings.vehicle_model, settings.plate_model):

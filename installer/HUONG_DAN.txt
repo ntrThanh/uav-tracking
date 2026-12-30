@@ -1,0 +1,23 @@
+GIÁM SÁT GIAO THÔNG - HƯỚNG DẪN NHANH
+
+Không cần cài Python hay gõ lệnh.
+
+1. Giải nén toàn bộ tệp tải về. Không mở ứng dụng khi còn nằm trong tệp nén.
+2. Mở thư mục GiamSatGiaoThong và bấm đúp vào tệp GiamSatGiaoThong
+   (trên Windows là GiamSatGiaoThong.exe). Giữ nguyên thư mục _internal bên cạnh.
+3. Làm theo ba nút trên màn hình:
+   1. Chọn video.
+   2. Vẽ vạch đếm: kéo chuột ngang qua đường (bỏ qua nếu không cần đếm).
+   3. Bắt đầu.
+4. Khi chạy xong, bấm "Xem kết quả", rồi "Xuất file" để lưu video, Excel và dữ liệu.
+
+Đổi ngôn ngữ Việt - Anh ở góc dưới bên trái.
+
+Windows có thể hiện "Windows protected your PC" vì ứng dụng chưa có chữ ký số:
+bấm "More info", rồi "Run anyway".
+
+Nếu Ubuntu không mở khi bấm đúp: bấm chuột phải vào tệp, chọn "Run as a Program".
+
+Kết quả và nhật ký lỗi (app.log) được lưu tại:
+  Windows: %LOCALAPPDATA%\GiamSatGiaoThong
+  Linux:   ~/.local/share/GiamSatGiaoThong

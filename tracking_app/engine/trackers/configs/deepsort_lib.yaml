@@ -5,4 +5,4 @@ n_init: 3
 max_iou_distance: 0.7
 max_cosine_distance: 0.2
 nn_budget: 100
-reid_weights: models/reid/osnet_x0_25_msmt17.pt
+reid_weights: models/reid/osnet_x0_25_msmt17.onnx

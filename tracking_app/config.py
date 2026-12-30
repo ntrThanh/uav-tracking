@@ -2,6 +2,8 @@
 from __future__ import annotations
 
 import json
+import os
+import sys
 from dataclasses import asdict, dataclass
 from pathlib import Path
 
@@ -9,7 +11,21 @@ from tracking_app.engine.models import ModelRegistry
 
 ROOT = Path(__file__).resolve().parents[1]
 CATALOG = ROOT / "tracking_app/models.json"
-DATA_DIR = ROOT / "outputs/tracking_app"
+
+
+def _data_dir() -> Path:
+    """Source runs keep results in the repo. The packaged app uses the per-user folder, because the
+    program folder may be read-only or replaced by a newer version."""
+    if not getattr(sys, "frozen", False):
+        return ROOT / "outputs/tracking_app"
+    if sys.platform == "win32":
+        base = Path(os.environ.get("LOCALAPPDATA") or Path.home() / "AppData/Local")
+    else:
+        base = Path(os.environ.get("XDG_DATA_HOME") or Path.home() / ".local/share")
+    return base / "GiamSatGiaoThong"
+
+
+DATA_DIR = _data_dir()
 SETTINGS = DATA_DIR / "settings.json"
 OCR_MODELS = ROOT / "tracking_app/models/ocr"
 
@@ -45,7 +61,7 @@ class Settings:
     ocr_model_dir: str = str(OCR_MODELS / "latin_PP-OCRv5_mobile_rec")
     ocr_detection_dir: str = str(OCR_MODELS / "PP-OCRv5_mobile_det")
     ocr_confidence: float = 0.2
-    ocr_upscale: float = 2.0
+    ocr_upscale: float = 3.0
     ocr_preprocess_mode: str = "auto"
     ocr_clahe_clip: float = 2.0
     ocr_sharpen: float = 0.0
@@ -56,6 +72,9 @@ class Settings:
     # Empty = speed estimation off. JSON written by the calibration dialog (see speed/estimator.py).
     speed_calibration: str = ""
     speed_limit_kmh: float = 60.0
+    # Empty = no counting. JSON written by the counting line dialog (see counting.py).
+    count_line: str = ""
+    record_camera: bool = True  # keep an annotated video of camera sessions; files can be read again instead
 
     @classmethod
     def from_dict(cls, raw: dict) -> "Settings":
@@ -145,6 +164,10 @@ class Settings:
         if values["speed_calibration"]:
             from .speed import SpeedCalibration
             values["speed_calibration"] = SpeedCalibration.from_json(values["speed_calibration"]).to_json()
+        from .counting import CountLine
+        line = CountLine.from_json(str(values["count_line"]).strip())
+        values["count_line"] = line.to_json() if line else ""
+        values["record_camera"] = str(values["record_camera"]).strip().lower() in ("true", "1")
         values["speed_limit_kmh"] = float(values["speed_limit_kmh"])
         if not 1 <= values["speed_limit_kmh"] <= 300:
             raise ValueError("speed_limit_kmh must be between 1 and 300")
@@ -170,7 +193,8 @@ def load_settings() -> Settings:
     if values.get("ocr_model_name") == "en_PP-OCRv5_mobile_rec":
         values["ocr_model_name"] = "latin_PP-OCRv5_mobile_rec"
     for key in ("ocr_model_dir", "ocr_detection_dir"):
-        if not values.get(key):
+        # Absolute paths go stale when the program folder is moved or renamed.
+        if not values.get(key) or not Path(values[key]).is_dir():
             values[key] = getattr(Settings, key)
     return Settings.from_dict(values)
 

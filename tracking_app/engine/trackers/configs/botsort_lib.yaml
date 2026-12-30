@@ -8,4 +8,4 @@ proximity_thresh: 0.5
 appearance_thresh: 0.25
 with_reid: true
 cmc_method: sof
-reid_weights: models/reid/osnet_x0_25_msmt17.pt
+reid_weights: models/reid/osnet_x0_25_msmt17.onnx

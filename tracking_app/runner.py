@@ -3,10 +3,11 @@ from __future__ import annotations
 
 import json
 import logging
+import shutil
 import threading
 import time
 import uuid
-from collections import defaultdict, deque
+from collections import Counter, defaultdict, deque
 from concurrent.futures import Future, ThreadPoolExecutor
 from dataclasses import asdict, replace
 from datetime import datetime, timezone
@@ -19,8 +20,10 @@ import numpy as np
 from tracking_app.engine.sources import FrameSource
 
 from .config import Settings
+from .counting import CountLine, native, native_error
 from .evidence import draw_speeding, draw_trajectory
 from .ocr.consensus import PlateConsensus
+from .overlay import draw_count_line, draw_tracks
 from .pipeline import InferencePipeline, create_pipeline
 from .speed import SpeedCalibration, SpeedEstimator, SpeedReading
 from .storage import SessionStore
@@ -39,6 +42,7 @@ class SessionRunner:
     # Measurement a track needs inside the zone before it can be flagged as speeding.
     SPEEDING_MIN_SPAN_S = 0.4
     SPEEDING_MIN_SAMPLES = 6
+    RECORDING_MIN_FREE_BYTES = 1 << 30
 
     def __init__(self, store: SessionStore,
                  pipeline_factory: Callable[[Settings], InferencePipeline] = create_pipeline) -> None:
@@ -54,6 +58,7 @@ class SessionRunner:
         self.warning: str | None = None
         self.frame_count = 0
         self.plate_count = 0
+        self._reset_counts()
         self.processing_fps = 0.0
         self.last_inference_ms = 0.0
         self.inference_total_s = 0.0
@@ -62,11 +67,22 @@ class SessionRunner:
                              for name in TIMING_STAGES}
         self.preview: bytes | None = None
 
+    def _reset_counts(self) -> None:
+        self.total_frames = 0  # 0 = unknown, as for cameras
+        self.last_frame_id = -1
+        self.vehicle_classes: dict[int, str] = {}
+        self.direction_counts = [0, 0]
+        self.counting = False
+
     def snapshot(self) -> dict:
         with self.lock:
             return {"session_id": self.session_id, "status": self.status, "error": self.error,
                     "warning": self.warning,
                     "frames": self.frame_count, "plates": self.plate_count,
+                    "progress": (min(1.0, (self.last_frame_id + 1) / self.total_frames)
+                                 if self.total_frames else None),
+                    "vehicles": Counter(self.vehicle_classes.values()),
+                    "directions": tuple(self.direction_counts) if self.counting else None,
                     "processing_fps": self.processing_fps,
                     "last_inference_ms": self.last_inference_ms,
                     "avg_inference_ms": self.inference_total_s * 1000 / self.frame_count if self.frame_count else 0.0,
@@ -90,10 +106,12 @@ class SessionRunner:
             if self.thread and self.thread.is_alive():
                 raise RuntimeError("An AI session is already running; stop it before starting another")
             session_id = uuid.uuid4().hex[:16]
-            self.store.start(session_id, kind, label, now(), json.dumps(asdict(settings)))
+            self.store.start(session_id, kind, label, now(), json.dumps(asdict(settings)),
+                             str(Path(uri).resolve()) if kind == "video" else None)
             self.stop_event.clear()
             self.session_id, self.status, self.error, self.warning = session_id, "starting", None, None
             self.frame_count = self.plate_count = 0
+            self._reset_counts()
             self.processing_fps = self.last_inference_ms = self.inference_total_s = 0.0
             self._frame_times.clear()
             self._stage_stats = {name: {"last_ms": 0.0, "last_calls": 0, "total_ms": 0.0, "calls": 0}
@@ -130,11 +148,13 @@ class SessionRunner:
     def _run(self, session_id: str, kind: str, uri: str, settings: Settings) -> None:
         source = None
         writer = _EvidenceWriter(self.store)
+        recorder = None
         try:
             source = FrameSource(uri, session_id, kind, stride=settings.stride, reconnect=kind == "rtsp")
             if settings.frame_rate == 0:
                 # The tracker keeps lost tracks for a number of processed frames, so it needs the processed rate.
                 settings = replace(settings, frame_rate=max(1, round(source.fps / settings.stride)))
+            total_frames = source.frame_count
             pipeline = self.pipeline_factory(settings)
             trajectories: dict[int, deque[tuple[int, int]]] = defaultdict(lambda: deque(maxlen=200))
             known_plates: dict[int, tuple[str, float]] = {}
@@ -148,6 +168,13 @@ class SessionRunner:
                            if settings.speed_calibration else None)
             speed_estimator = SpeedEstimator(calibration) if calibration else None
             calibration_checked = calibration is None
+            count_line = CountLine.from_json(settings.count_line)
+            if (count_line or (settings.record_camera and kind != "video")) and native_error():
+                self._warn(native_error())
+                count_line = None
+            elif settings.record_camera and kind != "video":
+                recorder = _CameraRecorder(self.store.recording_path(session_id), source.fps / settings.stride)
+            line_counter = None
             speeds: dict[int, tuple[SpeedReading, int, float]] = {}  # reading, frame, time
             speeding_ids: set[int] = set()
 
@@ -166,6 +193,8 @@ class SessionRunner:
                 writer.submit(self._save_trajectory, session_id, track_id, snapshot)
             with self.lock:
                 self.source = source
+                self.total_frames = total_frames
+                self.counting = count_line is not None
                 self.status = "running"
             self.store.running(session_id)
             try:
@@ -199,6 +228,19 @@ class SessionRunner:
                             speed_ms = (time.perf_counter() - speed_started) * 1000
                             stage_timings = (*stage_timings, ("speed", speed_ms))
                             inference_ms += speed_ms
+                        crossed = [0, 0]
+                        if count_line is not None:
+                            if line_counter is None:
+                                line_counter = native().LineCounter(count_line.pixels(
+                                    frame.meta.original_width, frame.meta.original_height))
+                            for track in tracks:
+                                direction = line_counter.update(track.track_id, list(track.bbox))
+                                if direction:
+                                    crossed[direction - 1] += 1
+                        with self.lock:
+                            self.direction_counts = [a + b for a, b in zip(self.direction_counts, crossed)]
+                            self.vehicle_classes.update((t.track_id, t.class_name) for t in tracks)
+                            self.last_frame_id = frame.meta.frame_id
                         pending_points.extend(self.store.point_rows(session_id, frame.meta.frame_id,
                                                                     frame.meta.timestamp, tracks))
                         if len(pending_points) >= self.POINT_BATCH:
@@ -268,9 +310,20 @@ class SessionRunner:
                             writer.submit(self.store.save_evidence, session_id, track.track_id, "speeding",
                                           snapshot, frame.meta.frame_id, frame.meta.timestamp, track.confidence)
                             save_speed(track.track_id)
-                        preview = self._render(frame.image, tracks, trajectories, known_plates, settings.preview_width,
-                                               {k: v[0].kmh for k, v in speeds.items()}, speeding_ids,
-                                               calibration.image_points if calibration else None)
+                        def draw(width: int) -> np.ndarray:
+                            return self._draw(frame.image, tracks, trajectories, known_plates, width,
+                                              {k: v[0].kmh for k, v in speeds.items()}, speeding_ids,
+                                              calibration.image_points if calibration else None,
+                                              count_line, self.direction_counts)
+                        if recorder is not None:
+                            if (self.frame_count % 100 == 0
+                                    and shutil.disk_usage(self.store.path.parent).free < self.RECORDING_MIN_FREE_BYTES):
+                                recorder.finish()
+                                recorder = None
+                                self._warn("The disk is almost full, so video recording stopped")
+                            else:
+                                recorder.write(draw(frame.image.shape[1]), frame.meta.timestamp)
+                        preview = self._encode(draw(settings.preview_width))
                         with self.lock:
                             completed_at = time.perf_counter()
                             self._frame_times.append(completed_at)
@@ -308,6 +361,9 @@ class SessionRunner:
                     for track_id, snapshot in last_seen.items():
                         writer.submit(self._save_trajectory, session_id, track_id, snapshot)
                     writer.close()
+                    if recorder is not None:
+                        recorder.finish()
+                        recorder = None
                 finally:
                     with self.lock:
                         self.source = None
@@ -322,6 +378,8 @@ class SessionRunner:
                 self.error, self.status = message, "failed"
         finally:
             writer.close(raise_errors=False)
+            if recorder is not None:
+                recorder.discard()
             if source:
                 source.close()
 
@@ -341,34 +399,54 @@ class SessionRunner:
                                      frame_id, video_time, confidence)
 
     @staticmethod
-    def _render(image, tracks, trajectories, plates, width: int, speeds=None, speeding=frozenset(),
-                zone=None) -> bytes:
+    def _draw(image, tracks, trajectories, plates, width: int, speeds=None, speeding=frozenset(), zone=None,
+              count_line=None, counts=None) -> np.ndarray:
         # Shrink first: drawing and JPEG encoding then touch only preview-sized pixels.
         scale = min(1.0, width / image.shape[1])
         if scale < 1:
             canvas = cv2.resize(image, (width, round(image.shape[0] * scale)), interpolation=cv2.INTER_AREA)
         else:
             canvas = image.copy()
-        if zone:
-            cv2.polylines(canvas, [np.array([(x * scale, y * scale) for x, y in zone], np.int32)], True,
-                          (0, 215, 255), 1, cv2.LINE_AA)
-        speeds = speeds or {}
-        for track in tracks:
-            color = (40, 40, 230) if track.track_id in speeding else (34, 197, 94)
-            x1, y1, x2, y2 = (int(v * scale) for v in track.bbox)
-            cv2.rectangle(canvas, (x1, y1), (x2, y2), color, 2)
-            label = f"#{track.track_id} {plates.get(track.track_id, ('', 0))[0]}".strip()
-            if track.track_id in speeds:
-                label += f" {speeds[track.track_id]:.0f} km/h"
-            cv2.putText(canvas, label, (x1, max(16, y1-6)), cv2.FONT_HERSHEY_SIMPLEX, 0.5, color, 1,
-                        cv2.LINE_AA)
-            path = [(int(x * scale), int(y * scale)) for x, y in trajectories[track.track_id]]
-            if len(path) > 1:
-                cv2.polylines(canvas, [np.array(path, np.int32)], False, (255, 180, 60), 2)
+        draw_tracks(canvas, [(track.track_id, track.bbox) for track in tracks], trajectories,
+                    {track_id: plate for track_id, (plate, _confidence) in plates.items()}, scale, speeds,
+                    speeding, zone)
+        if count_line is not None:
+            draw_count_line(canvas, count_line.pixels(canvas.shape[1], canvas.shape[0]), counts)
+        return canvas
+
+    @staticmethod
+    def _encode(canvas: np.ndarray) -> bytes:
         ok, buffer = cv2.imencode(".jpg", canvas, [cv2.IMWRITE_JPEG_QUALITY, 78])
         if not ok:
             raise RuntimeError("Could not encode the preview frame")
         return buffer.tobytes()
+
+
+class _CameraRecorder:
+    """Annotated MP4 of a camera session. It gets its final name only when complete."""
+
+    def __init__(self, target: Path, fps: float) -> None:
+        self.target, self.fps = target, fps
+        self.temporary = target.with_suffix(".part")
+        self.video = None
+        self.started = 0.0
+
+    def write(self, frame: np.ndarray, timestamp: float) -> None:
+        if self.video is None:
+            self.target.parent.mkdir(parents=True, exist_ok=True)
+            self.video = native().VideoWriter(str(self.temporary), frame.shape[1], frame.shape[0], self.fps, qp=34)
+            self.started = timestamp
+        self.video.write(frame, timestamp - self.started)
+
+    def finish(self) -> None:
+        if self.video is not None:
+            self.video.finish()
+            self.video = None
+            self.temporary.replace(self.target)
+
+    def discard(self) -> None:
+        self.video = None
+        self.temporary.unlink(missing_ok=True)
 
 
 class _EvidenceWriter:

@@ -24,7 +24,7 @@ class DeepSortConfig(TrackerConfig):
     max_iou_distance: float = 0.7
     max_cosine_distance: float = 0.2
     nn_budget: int = 100
-    reid_weights: str = "models/reid/osnet_x0_25_msmt17.pt"
+    reid_weights: str = "models/reid/osnet_x0_25_msmt17.onnx"
 
 
 class State(Enum):

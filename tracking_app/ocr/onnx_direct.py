@@ -13,6 +13,37 @@ from tracking_app.config import Settings
 from .readers import normalize_plate, reading_order
 
 
+def _ordered_corners(box: np.ndarray) -> np.ndarray:
+    """Corners as top-left, top-right, bottom-right, bottom-left of the text line."""
+    box = box[np.argsort(box[:, 0], kind="stable")]
+    left, right = box[:2][np.argsort(box[:2, 1])], box[2:][np.argsort(box[2:, 1])]
+    return np.float32([left[0], right[0], right[1], left[1]])
+
+
+def _sort_lines(lines: list[np.ndarray]) -> list[np.ndarray]:
+    """Reading order measured along the longest line, so a tilted plate keeps its top line first."""
+    if len(lines) < 2:
+        return lines
+    direction = max((box[1] - box[0] for box in lines), key=np.linalg.norm)
+    angle = np.arctan2(direction[1], direction[0])
+    turn = np.array([[np.cos(angle), -np.sin(angle)], [np.sin(angle), np.cos(angle)]])
+    level = [box @ turn for box in lines]
+    return [lines[i] for i in reading_order([(*box.min(axis=0), *box.max(axis=0)) for box in level])]
+
+
+def _straighten(image: np.ndarray, box: np.ndarray) -> np.ndarray | None:
+    """Cut a tilted text line out of the image and turn it level."""
+    top_left, top_right, bottom_right, bottom_left = box
+    width = int(max(np.linalg.norm(top_right - top_left), np.linalg.norm(bottom_right - bottom_left)))
+    height = int(max(np.linalg.norm(bottom_left - top_left), np.linalg.norm(bottom_right - top_right)))
+    if width < 2 or height < 2:
+        return None
+    level = np.float32([[0, 0], [width, 0], [width, height], [0, height]])
+    line = cv2.warpPerspective(image, cv2.getPerspectiveTransform(box, level), (width, height),
+                               flags=cv2.INTER_CUBIC, borderMode=cv2.BORDER_REPLICATE)
+    return cv2.rotate(line, cv2.ROTATE_90_COUNTERCLOCKWISE) if height >= 1.5 * width else line
+
+
 class PaddleONNXReader:
     def __init__(self, settings: Settings) -> None:
         import onnxruntime as ort
@@ -46,27 +77,32 @@ class PaddleONNXReader:
         tensor = ((resized - mean) / std).transpose(2, 0, 1)[None]
         return np.ascontiguousarray(tensor), width / resized_width, height / resized_height
 
-    def _regions(self, image: np.ndarray) -> list[tuple[int, int, int, int]]:
+    def _lines(self, image: np.ndarray) -> list[np.ndarray]:
+        """Text lines in reading order, each as a tilted box that follows the line.
+
+        Same steps as PaddleOCR's DBPostProcess: the smallest rotated rectangle around a text blob, scored only
+        inside that rectangle, then grown by area * ratio / perimeter on every side.
+        """
         tensor, sx, sy = self._prepare_detection(image)
         output = self.detector.run(None, {self.detector_input: tensor})[0]
         probability = np.asarray(output)[0, 0]
-        mask = (probability > self.text_threshold).astype(np.uint8) * 255
-        contours, _ = cv2.findContours(mask, cv2.RETR_LIST, cv2.CHAIN_APPROX_SIMPLE)
-        regions = []
-        for contour in contours:
-            x, y, width, height = cv2.boundingRect(contour)
-            if width < 3 or height < 3:
+        blobs, _ = cv2.findContours((probability > self.text_threshold).astype(np.uint8), cv2.RETR_LIST,
+                                    cv2.CHAIN_APPROX_SIMPLE)
+        height, width = image.shape[:2]
+        lines = []
+        for blob in blobs:
+            center, (w, h), angle = cv2.minAreaRect(blob)
+            if min(w, h) < 3:
                 continue
-            if float(probability[y:y+height, x:x+width].mean()) < self.box_threshold:
+            inside = np.zeros(probability.shape, np.uint8)
+            cv2.fillPoly(inside, [cv2.boxPoints((center, (w, h), angle)).astype(np.int32)], 1)
+            if cv2.mean(probability, inside)[0] < self.box_threshold:
                 continue
-            cx, cy = (x + width/2) * sx, (y + height/2) * sy
-            # Rectangular expansion is sufficient for plate crops; the official SDK handles polygons.
-            expanded_width, expanded_height = width * sx * self.unclip_ratio, height * sy * self.unclip_ratio
-            x1 = max(0, int(cx - expanded_width/2)); y1 = max(0, int(cy - expanded_height/2))
-            x2 = min(image.shape[1], int(cx + expanded_width/2)); y2 = min(image.shape[0], int(cy + expanded_height/2))
-            if x2 > x1 and y2 > y1:
-                regions.append((x1, y1, x2, y2))
-        return [regions[i] for i in reading_order(regions)][:12]
+            grow = 2 * w * h * self.unclip_ratio / (2 * (w + h))
+            box = cv2.boxPoints((center, (w + grow, h + grow), angle)) * [sx, sy]
+            box = np.clip(np.round(box), 0, [width, height]).astype(np.int32)
+            lines.append(_ordered_corners(cv2.boxPoints(cv2.minAreaRect(box))))
+        return _sort_lines(lines)[:12]
 
     def _recognize(self, crop: np.ndarray) -> tuple[str, float] | None:
         height, width = crop.shape[:2]
@@ -95,8 +131,9 @@ class PaddleONNXReader:
         if crop.size == 0:
             return None
         candidates = []
-        for x1, y1, x2, y2 in self._regions(crop):
-            result = self._recognize(crop[y1:y2, x1:x2])
+        for box in self._lines(crop):
+            line = _straighten(crop, box)
+            result = self._recognize(line) if line is not None else None
             if result and result[1] >= self.minimum:
                 candidates.append(result)
         if not candidates:

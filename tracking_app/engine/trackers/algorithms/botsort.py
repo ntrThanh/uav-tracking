@@ -26,7 +26,7 @@ class BotSortConfig(ByteTrackConfig):
     with_reid: bool = True
     cmc_method: str = "sof"         # "sof" or "none"
     cmc_downscale: int = 2
-    reid_weights: str = "models/reid/osnet_x0_25_msmt17.pt"
+    reid_weights: str = "models/reid/osnet_x0_25_msmt17.onnx"
 
 
 class BotTrack(ByteTrackItem):

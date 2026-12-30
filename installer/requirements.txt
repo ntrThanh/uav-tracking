@@ -1,0 +1,8 @@
+# Runtime of the packaged app. Same as tracking_app/requirements.txt, but with headless OpenCV: the window is
+# Tkinter, so the Qt libraries of opencv-python would only add about 100 MB.
+onnxruntime>=1.18
+opencv-python-headless>=4.9
+pillow>=10
+pyyaml>=6
+scipy>=1.11
+pyinstaller>=6.10
