@@ -13,7 +13,7 @@
 
 Đồ án sử dụng phương pháp theo vết dựa trên phát hiện (\textit{tracking-by-detection}). Với mỗi khung hình, mô hình phát hiện (\textit{detector}) trả về hộp bao, lớp phương tiện và điểm tin cậy. ByteTrack nhận các phát hiện theo thứ tự thời gian, dự đoán vị trí của các quỹ đạo đang tồn tại bằng bộ lọc Kalman, ghép cặp với hai nhóm phát hiện theo điểm tin cậy và cập nhật định danh. Kết quả gồm lớp, hộp bao và ID của từng đối tượng, từ đó hình thành quỹ đạo phục vụ phân tích giao thông. Trong ứng dụng, vùng ảnh của các xe đang được theo vết còn được đưa qua bước nhận dạng biển số, và chuỗi đọc được gắn với ID của xe.
 
-Để chọn cấu hình, ba detector được đánh giá trên cùng bộ dữ liệu camera giao thông và cùng năm lớp phương tiện. ByteTrack là thuật toán theo vết dùng chung cho các phép so sánh detector, sau đó được đối chiếu với DeepSORT. Mỗi video được xử lý độc lập; các phát hiện có điểm thấp được giữ lại để không loại bỏ trước những quan sát có ích cho tầng ghép thứ hai. Hình~\ref{fig:pipeline} mô tả quy trình đánh giá và khai thác kết quả.
+Để chọn cấu hình, ba detector được đánh giá trên cùng bộ dữ liệu camera giao thông và cùng năm lớp phương tiện. ByteTrack là thuật toán theo vết dùng chung cho các phép so sánh detector, sau đó được đối chiếu với DeepSORT và OC-SORT. Mỗi video được xử lý độc lập; các phát hiện có điểm thấp được giữ lại để không loại bỏ trước những quan sát có ích cho tầng ghép thứ hai. Hình~\ref{fig:pipeline} mô tả quy trình đánh giá và khai thác kết quả.
 
 \begin{figure}[!htbp]
   \centering
@@ -143,7 +143,7 @@ Cơ chế này không cần mạng trích xuất đặc trưng ngoại hình Re-
 \subsubsection{Các thuật toán theo vết khác}
 SORT \cite{bewley2016sort} là phương pháp cơ sở sử dụng Kalman, IoU và Hungarian; thuật toán có chi phí thấp nhưng dễ nhầm định danh khi các đối tượng giao cắt. DeepSORT \cite{wojke2017deepsort} mở rộng SORT bằng đặc trưng ngoại hình Re-ID và ghép theo tầng. OC-SORT \cite{cao2023ocsort} dùng các quan sát thực để hạn chế sai lệch tích lũy của Kalman khi xe bị che. BoT-SORT \cite{aharon2022botsort} bổ sung bù chuyển động camera và Re-ID vào cơ chế ghép hai tầng.
 
-Ứng dụng hỗ trợ cả năm thuật toán. Khi đánh giá trên VisDrone với YOLO11m tinh chỉnh, BoT-SORT đạt HOTA 51,67\%, cao hơn mức 47,09\% của ByteTrack, nhưng cần thêm mạng Re-ID và bước bù chuyển động camera nên chi phí xử lý lớn hơn. Vì ứng dụng chủ yếu dùng với camera cố định và cần dành tài nguyên cho nhận dạng biển số, báo cáo tập trung vào ByteTrack; trên bộ dữ liệu camera giao thông, thuật toán này được so sánh trực tiếp với DeepSORT ở Chương~2.
+Ứng dụng hỗ trợ cả năm thuật toán. Khi đánh giá trên VisDrone với YOLO11m tinh chỉnh, BoT-SORT đạt HOTA 51,67\%, cao hơn mức 47,09\% của ByteTrack, nhưng cần thêm mạng Re-ID và bước bù chuyển động camera nên chi phí xử lý lớn hơn. Vì ứng dụng chủ yếu dùng với camera cố định và cần dành tài nguyên cho nhận dạng biển số, báo cáo tập trung vào ByteTrack; trên bộ dữ liệu camera giao thông, thuật toán này được so sánh trực tiếp với DeepSORT và OC-SORT ở Chương~2.
 
 \subsection{Nhận dạng biển số}
 \label{sec:pp-bien-so}
@@ -187,7 +187,7 @@ Sau khi bỏ dấu gạch, dấu chấm và khoảng trắng, chuỗi được x
   \item \textit{Sửa theo vị trí.} Ở vị trí số, O, D, Q, U đổi thành 0; I, L, J thành 1; Z thành 2; A thành 4; S thành 5; G thành 6; T thành 7; B thành 8. Ở vị trí chữ, phép đổi ngược lại được dùng, ví dụ 8 thành B và 0 thành D.
   \item \textit{Kiểm tra.} Mã tỉnh phải nằm trong danh sách mã đang dùng từ 11 đến 99, chữ sê-ri phải thuộc bộ chữ được phép. Chuỗi không khớp dạng nào thì được giữ nguyên và đánh dấu không hợp lệ.
 \end{itemize}
-Ví dụ, chuỗi \texttt{3O82S658} có tám ký tự nên ứng với biển ô tô: O ở mã tỉnh đổi thành 0, 8 ở sê-ri thành B và S ở phần số thành 5, cho kết quả 30B~256.58. Luật chỉ thay thế ký tự, không thêm hoặc bớt, nên không khắc phục được trường hợp đọc thiếu ký tự hoặc nhầm giữa hai chữ số. Tác dụng của luật được đo ở mục~\ref{sec:kq-bien-so}.
+Ví dụ, chuỗi \texttt{3O82S658} có tám ký tự nên ứng với biển ô tô: O ở mã tỉnh đổi thành 0, 8 ở sê-ri thành B và S ở phần số thành 5, cho kết quả 30B~256.58. Luật chỉ thay thế ký tự, không thêm hoặc bớt, nên không khắc phục được trường hợp đọc thiếu ký tự hoặc nhầm giữa hai chữ số. Tác dụng của luật được đo ở mục~\ref{sec:e5}.
 
 Khi chạy trên video, kết quả của nhiều khung hình được tổng hợp cho từng xe; cơ chế này và cách phân bổ chi phí xử lý được trình bày ở mục~\ref{sec:app-bien-so}.
 
@@ -292,7 +292,7 @@ Khác với bộ dữ liệu camera giao thông, VisDrone có mật độ đối
   \end{tabular}
 \end{table}
 
-Trên tập kiểm định, mô hình đạt mAP50 99,3\% và mAP50-95 87,1\%. Khoảng 7\% ảnh kiểm định gần giống ảnh huấn luyện, nên cần xem cả kết quả kiểm thử ở mục~\ref{sec:kq-bien-so}.
+Trên tập kiểm định, mô hình đạt mAP50 99,3\% và mAP50-95 87,1\%. Khoảng 7\% ảnh kiểm định gần giống ảnh huấn luyện, nên cần xem cả kết quả kiểm thử ở mục~\ref{sec:e5}.
 
 \paragraph{Dữ liệu đánh giá bước đọc biển số.} Bước đọc biển số được kiểm tra riêng trên bộ \nolinkurl{vietnamese-license-plate-ocr-244} \cite{ntrthanh2026plates}, gồm 244 ảnh biển số Việt Nam đã cắt sẵn. Bộ này không dùng để huấn luyện và cần xin quyền truy cập, vì biển số có thể giúp nhận ra phương tiện. Mỗi ảnh có nhãn là chuỗi ký tự của biển. Bộ gồm 80 ảnh biển một dòng và 164 ảnh biển hai dòng, gồm cả biển ô tô và xe máy. Khi so khớp, dấu gạch, dấu chấm và khoảng trắng được bỏ qua; một biển chỉ được tính là đúng khi khớp toàn bộ ký tự.
 

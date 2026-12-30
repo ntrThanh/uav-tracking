@@ -1,0 +1,319 @@
+% File tổng của bản báo cáo nộp, ghép từ khung main.tex và các file chương. Biên dịch file này.
+\documentclass[fontsize=13pt,a4paper,oneside,parskip=false,numbers=noenddot,bibliography=totoc]{scrreprt}
+
+% -------------------- PHÔNG CHỮ VÀ NGÔN NGỮ ----------------------
+\usepackage{iftex}
+\ifPDFTeX
+  \usepackage[utf8]{inputenc}
+  \usepackage[T5]{fontenc}
+  \usepackage{mathptmx}
+  \usepackage[english,main=vietnamese]{babel}
+\else
+  \usepackage{fontspec}
+  \IfFontExistsTF{Times New Roman}
+    {\setmainfont{Times New Roman}}
+    {\setmainfont{TeX Gyre Termes}}   % thay thế tương đương nếu máy không có TNR
+  \usepackage[english,main=vietnamese]{babel}
+\fi
+\usepackage{microtype}
+
+% -------------------- KHỔ TRANG ---------------------------------
+\usepackage[a4paper,top=2cm,bottom=2cm,left=2.5cm,right=2cm,
+            footskip=1cm,includefoot=false]{geometry}
+\usepackage{setspace}
+\setstretch{1.3}                    % xấp xỉ giãn dòng 1,35 của Word
+\setlength{\parindent}{1cm}
+\setlength{\emergencystretch}{2em}
+\usepackage{indentfirst}
+\pagestyle{plain}
+\raggedbottom
+\setlength{\textfloatsep}{10pt plus 2pt minus 2pt}
+\setlength{\intextsep}{9pt plus 2pt minus 2pt}
+\renewcommand{\topfraction}{0.9}
+\renewcommand{\bottomfraction}{0.8}
+\renewcommand{\textfraction}{0.1}
+\renewcommand{\floatpagefraction}{0.75}
+
+% -------------------- TIÊU ĐỀ CHƯƠNG / MỤC ----------------------
+\setkomafont{disposition}{\normalfont\bfseries}
+\setkomafont{chapter}{\Large}
+\setkomafont{section}{\large}
+\setkomafont{subsection}{\normalsize}
+\setkomafont{subsubsection}{\normalsize\itshape}
+\RedeclareSectionCommand[beforeskip=0pt,afterskip=1\baselineskip]{chapter}
+\RedeclareSectionCommand[beforeskip=-1.2\baselineskip,afterskip=0.5\baselineskip]{section}
+\RedeclareSectionCommand[beforeskip=-0.9\baselineskip,afterskip=0.3\baselineskip]{subsection}
+\renewcommand*{\chapterformat}{\chapapp~\thechapter.\enskip}
+\setcounter{secnumdepth}{3}
+\setcounter{tocdepth}{2}
+
+% -------------------- BẢNG, HÌNH, CÔNG THỨC ---------------------
+\usepackage{amsmath,amssymb,bm}
+\usepackage{graphicx}
+\usepackage{float}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{multirow}
+\usepackage{array}
+\usepackage{etoolbox}
+\AtBeginEnvironment{table}{\setstretch{1.08}}
+\usepackage{subcaption}
+\usepackage{caption}
+\captionsetup{font=small,labelfont=bf,labelsep=period,justification=justified,singlelinecheck=true}
+\captionsetup[table]{position=top,skip=4pt}
+\captionsetup[figure]{skip=6pt}
+\newcolumntype{C}{>{\centering\arraybackslash}X}
+\floatstyle{ruled}
+\newfloat{algorithm}{tbp}{loa}
+\floatname{algorithm}{Thuật toán}
+\newcommand{\AlgInd}{\hspace*{1.2em}}
+\newcommand{\nguon}[1]{\par\vspace{2pt}{\footnotesize\textit{#1}\par}}  % ghi chú/nguồn dưới bảng
+
+\usepackage{eso-pic}
+\usepackage{tikz}
+\usetikzlibrary{positioning,arrows.meta}
+
+
+
+% -------------------- MÀU, LIÊN KẾT -----------------------------
+\usepackage{xcolor}
+\definecolor{goiy}{RGB}{110,110,110}
+\usepackage[hidelinks,unicode]{hyperref}
+\usepackage{url}
+\usepackage{xurl}
+\providecommand{\Repo}{\url{https://github.com/ntrThanh/uav-tracking}}
+
+% -------------------- MACRO TIỆN ÍCH ----------------------------
+\newcommand{\CanDien}[1]{{\color{goiy}\normalfont\small[#1]}}
+\newlength{\HinhRong}
+\newcommand{\Hinh}[2]{%
+  \begingroup\setlength{\HinhRong}{#2}%
+  \IfFileExists{#1}{\includegraphics[width=#2]{#1}}{%
+    \fbox{\parbox[c][0.35\HinhRong][c]{\dimexpr\HinhRong-2\fboxsep-2\fboxrule}{\centering
+      \color{goiy}\footnotesize Vị trí bổ sung ảnh\\\nolinkurl{#1}}}}%
+  \endgroup}
+\newcommand{\tm}{$\checkmark$}
+
+\addto\captionsvietnamese{%
+  \renewcommand{\contentsname}{Mục lục}%
+  \renewcommand{\listfigurename}{Danh mục hình}%
+  \renewcommand{\listtablename}{Danh mục bảng}%
+  \renewcommand{\bibname}{Tài liệu tham khảo}%
+  \renewcommand{\figurename}{Hình}%
+  \renewcommand{\tablename}{Bảng}%
+  \renewcommand{\appendixname}{Phụ lục}%
+}
+
+% ==================================================================
+% THÔNG TIN BÁO CÁO
+% ==================================================================
+\newcommand{\TenTruong}{TRƯỜNG ĐẠI HỌC KHOA HỌC TỰ NHIÊN}
+\newcommand{\TenKhoa}{KHOA TOÁN -- CƠ -- TIN HỌC}
+\newcommand{\HocPhan}{Thị giác máy tính nâng cao}
+\newcommand{\LoaiBaoCao}{BÁO CÁO ĐỒ ÁN MÔN HỌC}
+\newcommand{\TenDeTai}{ỨNG DỤNG THEO VẾT ĐA ĐỐI TƯỢNG TRONG BÀI TOÁN QUẢN LÝ GIAO THÔNG}
+\newcommand{\Lop}{K68A4}
+\newcommand{\GiangVien}{TS. Cao Văn Chung}
+\newcommand{\DiaDiem}{Hà Nội}
+\newcommand{\ThoiGian}{tháng 11 năm 2026}
+
+\begin{document}
+
+% ========================= TRANG BÌA ==============================
+\hypersetup{pageanchor=false}
+\newgeometry{left=2.5cm,right=2.5cm,top=3cm,bottom=3cm}
+\begin{titlepage}
+\AddToShipoutPictureBG*{%
+  \AtPageLowerLeft{\includegraphics[width=\paperwidth,height=\paperheight]{figures/cover_border.pdf}}}
+\setstretch{1.15}
+\begin{center}
+  {\bfseries\large ĐẠI HỌC QUỐC GIA HÀ NỘI\par}
+  \vspace{0.15cm}
+  {\bfseries\large \TenTruong\par}
+  {\bfseries \TenKhoa\par}
+  \vspace{0.55cm}
+  \includegraphics[width=4.5cm]{figures/1.png}\par
+  \vspace{0.55cm}
+  {\bfseries\LARGE \LoaiBaoCao\par}
+  \vspace{0.3cm}
+  {\large Học phần: \HocPhan\par}
+  \vspace{0.85cm}
+  {\bfseries\Large \TenDeTai\par}
+  \vspace{1cm}
+  {\large\textbf{Giảng viên hướng dẫn:} \GiangVien\par}
+  \vspace{0.65cm}
+  {\bfseries Nhóm sinh viên thực hiện:\par}
+  \vspace{0.2cm}
+  \renewcommand{\arraystretch}{1.3}
+  \begin{tabular}{@{}ll@{}}
+    Nguyễn Trọng Thành (nhóm trưởng) & 23001934\\
+    Đinh Bá Thi & 23001942\\
+    Đinh Quang Tiến & 23001943\\
+  \end{tabular}\par
+  \vspace{0.35cm}
+  \textbf{Lớp:} \Lop\par
+  \vspace{0.2cm}
+  \vfill
+  {\bfseries \DiaDiem, \ThoiGian\par}
+\end{center}
+\end{titlepage}
+\restoregeometry
+\hypersetup{pageanchor=true}
+
+% ========================= PHẦN ĐẦU ===============================
+\pagenumbering{roman}
+\setcounter{page}{1}
+
+\input{tom_tat}
+\clearpage
+\begingroup\RedeclareSectionCommand[tocbeforeskip=4pt]{chapter}\small\setstretch{0.90}\tableofcontents\endgroup
+% Bỏ comment nếu muốn có danh mục hình/bảng (tốn thêm 1-2 trang):
+% \listoffigures
+% \listoftables
+
+% ========================= NỘI DUNG ===============================
+\clearpage
+\pagenumbering{arabic}
+\setcounter{page}{1}
+
+% ------------------------------------------------------------------
+\input{gioi_thieu}
+\input{chuong_1}
+\input{chuong_2}
+\input{chuong_3}
+\input{ket_luan}
+\clearpage
+\begin{thebibliography}{99}
+\small\setstretch{1.0}\setlength{\itemsep}{0pt}\setlength{\parsep}{2pt}
+
+\bibitem{luo2021mot}
+W.~Luo \textit{et al.}, ``Multiple object tracking: A literature review,'' \textit{Artificial Intelligence}, vol.~293, 2021.
+
+\bibitem{zhu2022visdrone}
+P.~Zhu, L.~Wen, D.~Du, X.~Bian, H.~Fan, Q.~Hu, and H.~Ling, ``Detection and tracking meet drones challenge,'' \textit{IEEE Trans. Pattern Anal. Mach. Intell.}, vol.~44, no.~11, pp.~7380--7399, 2022.
+
+\bibitem{wen2019visdronemot}
+L.~Wen \textit{et al.}, ``VisDrone-MOT2019: The vision meets drone multiple object tracking challenge results,'' in \textit{Proc. IEEE/CVF Int. Conf. Comput. Vis. Workshops (ICCVW)}, 2019.
+
+\bibitem{milan2016mot16}
+A.~Milan, L.~Leal-Taixé, I.~Reid, S.~Roth, and K.~Schindler, ``MOT16: A benchmark for multi-object tracking,'' arXiv:1603.00831, 2016.
+
+\bibitem{ren2015faster}
+S.~Ren, K.~He, R.~Girshick, and J.~Sun, ``Faster R-CNN: Towards real-time object detection with region proposal networks,'' in \textit{Adv. Neural Inf. Process. Syst. (NeurIPS)}, 2015.
+
+\bibitem{lin2017fpn}
+T.-Y.~Lin, P.~Dollár, R.~Girshick, K.~He, B.~Hariharan, and S.~Belongie, ``Feature pyramid networks for object detection,'' in \textit{Proc. CVPR}, 2017.
+
+\bibitem{li2021benchmarking}
+Y.~Li, S.~Xie, X.~Chen, P.~Dollár, K.~He, and R.~Girshick, ``Benchmarking detection transfer learning with vision transformers,'' arXiv:2111.11429, 2021.
+
+\bibitem{redmon2016yolo}
+J.~Redmon, S.~Divvala, R.~Girshick, and A.~Farhadi, ``You only look once: Unified, real-time object detection,'' in \textit{Proc. CVPR}, 2016.
+
+\bibitem{jocher2024yolo11}
+Ultralytics, ``YOLO11: Tài liệu mô hình và cấu hình kiến trúc,'' 2024. [Online]. Available: \url{https://docs.ultralytics.com/models/yolo11/}; \url{https://github.com/ultralytics/ultralytics/blob/main/ultralytics/cfg/models/11/yolo11.yaml}. Truy cập 13/11/2026; thực nghiệm dùng phiên bản nêu trong báo cáo.
+
+\bibitem{khanam2024yolov11}
+R.~Khanam and M.~Hussain, ``YOLOv11: An overview of the key architectural enhancements,'' arXiv:2410.17725, 2024. [Online]. Available: \url{https://arxiv.org/abs/2410.17725}. Phân tích độc lập của bên thứ ba.
+
+\bibitem{carion2020detr}
+N.~Carion, F.~Massa, G.~Synnaeve, N.~Usunier, A.~Kirillov, and S.~Zagoruyko, ``End-to-end object detection with transformers,'' in \textit{Proc. ECCV}, 2020.
+
+\bibitem{zhu2021deformable}
+X.~Zhu, W.~Su, L.~Lu, B.~Li, X.~Wang, and J.~Dai, ``Deformable DETR: Deformable transformers for end-to-end object detection,'' in \textit{Proc. Int. Conf. Learn. Represent. (ICLR)}, 2021.
+
+\bibitem{chen2024lwdetr}
+Q.~Chen \textit{et al.}, ``LW-DETR: A transformer replacement to YOLO for real-time detection,'' arXiv:2406.03459, 2024. [Online]. Available: \url{https://arxiv.org/abs/2406.03459}.
+
+\bibitem{oquab2024dinov2}
+M.~Oquab \textit{et al.}, ``DINOv2: Learning robust visual features without supervision,'' \textit{Trans. Mach. Learn. Res. (TMLR)}, 2024.
+
+\bibitem{robinson2025rfdetr}
+I.~Robinson, P.~Robicheaux, M.~Popov, D.~Ramanan, and N.~Peri, ``RF-DETR: Neural architecture search for real-time detection transformers,'' \textit{ICLR}, 2026, arXiv:2511.09554v2. [Online]. Available: \url{https://arxiv.org/abs/2511.09554}.
+
+\bibitem{kalman1960}
+R.~E.~Kalman, ``A new approach to linear filtering and prediction problems,'' \textit{J. Basic Eng.}, vol.~82, no.~1, pp.~35--45, 1960.
+
+\bibitem{kuhn1955}
+H.~W.~Kuhn, ``The Hungarian method for the assignment problem,'' \textit{Naval Res. Logist. Q.}, vol.~2, pp.~83--97, 1955.
+
+\bibitem{bewley2016sort}
+A.~Bewley, Z.~Ge, L.~Ott, F.~Ramos, and B.~Upcroft, ``Simple online and realtime tracking,'' in \textit{Proc. IEEE Int. Conf. Image Process. (ICIP)}, 2016.
+
+\bibitem{wojke2017deepsort}
+N.~Wojke, A.~Bewley, and D.~Paulus, ``Simple online and realtime tracking with a deep association metric,'' in \textit{Proc. ICIP}, 2017.
+
+\bibitem{zhang2022bytetrack}
+Y.~Zhang \textit{et al.}, ``ByteTrack: Multi-object tracking by associating every detection box,'' in \textit{Proc. ECCV}, 2022.
+
+\bibitem{lin2014coco}
+T.-Y.~Lin \textit{et al.}, ``Microsoft COCO: Common objects in context,'' in \textit{Proc. ECCV}, 2014.
+
+\bibitem{luiten2021hota}
+J.~Luiten \textit{et al.}, ``HOTA: A higher order metric for evaluating multi-object tracking,'' \textit{Int. J. Comput. Vis.}, vol.~129, pp.~548--578, 2021.
+
+\bibitem{bernardin2008clear}
+K.~Bernardin and R.~Stiefelhagen, ``Evaluating multiple object tracking performance: The CLEAR MOT metrics,'' \textit{EURASIP J. Image Video Process.}, 2008.
+
+\bibitem{ristani2016idf1}
+E.~Ristani, F.~Solera, R.~Zou, R.~Cucchiara, and C.~Tomasi, ``Performance measures and a data set for multi-target, multi-camera tracking,'' in \textit{Proc. ECCV Workshops}, 2016.
+
+\bibitem{luiten2020trackeval}
+J.~Luiten and A.~Hoffhues, ``TrackEval,'' 2020. [Online]. Available: \url{https://github.com/JonathonLuiten/TrackEval}
+
+\bibitem{cctv2026dataset}
+Nhóm thực hiện đề tài, ``Clips-tests-annotations: Bộ dữ liệu camera giao thông có nhãn phát hiện và theo vết,'' Hugging Face, 2026. [Online]. Available: \url{https://huggingface.co/datasets/ntrThanh05/clips-tests-annotations}.
+
+\bibitem{cao2023ocsort}
+J.~Cao, J.~Pang, X.~Weng, R.~Khirodkar, and K.~Kitani, ``Observation-centric SORT: Rethinking SORT for robust multi-object tracking,'' in \textit{Proc. CVPR}, 2023.
+
+\bibitem{aharon2022botsort}
+N.~Aharon, R.~Orfaig, and B.-Z.~Bobrovsky, ``BoT-SORT: Robust associations multi-pedestrian tracking,'' arXiv:2206.14651, 2022.
+
+\bibitem{cui2025paddleocr}
+C.~Cui \textit{et al.}, ``PaddleOCR 3.0 technical report,'' arXiv:2507.05595, 2025.
+
+\bibitem{liao2020db}
+M.~Liao, Z.~Wan, C.~Yao, K.~Chen, and X.~Bai, ``Real-time scene text detection with differentiable binarization,'' in \textit{Proc. AAAI}, 2020.
+
+\bibitem{ultralytics2026yolo26}
+Ultralytics, ``YOLO26: Tài liệu mô hình,'' 2026. [Online]. Available: \url{https://docs.ultralytics.com/models/yolo26/}
+
+\bibitem{ntrthanh2026plates}
+``Vietnamese-license-plate-ocr-244: Bộ ảnh biển số Việt Nam có nhãn ký tự,'' Hugging Face, 2026. [Online]. Available: \url{https://huggingface.co/datasets/ntrThanh05/vietnamese-license-plate-ocr-244}
+
+\bibitem{fastplateocr2026}
+ankandrew, ``fast-plate-ocr: Fast and lightweight OCR for vehicle license plates,'' phiên bản 1.1, 2026. [Online]. Available: \url{https://github.com/ankandrew/fast-plate-ocr}
+
+\bibitem{easyocr2024}
+Jaided~AI, ``EasyOCR,'' phiên bản 1.7.2, 2024. [Online]. Available: \url{https://github.com/JaidedAI/EasyOCR}
+
+\bibitem{smith2007tesseract}
+R.~Smith, ``An overview of the Tesseract OCR engine,'' in \textit{Proc. ICDAR}, 2007.
+
+\bibitem{tt58}
+Bộ Công an, ``Thông tư 58/2020/TT-BCA quy định quy trình cấp, thu hồi đăng ký, biển số phương tiện giao thông cơ giới đường bộ,'' 2020.
+
+\bibitem{tt24}
+Bộ Công an, ``Thông tư 24/2023/TT-BCA quy định về cấp, thu hồi đăng ký, biển số xe cơ giới,'' 2023.
+
+\bibitem{tt79}
+Bộ Công an, ``Thông tư 79/2024/TT-BCA,'' 2024; Phụ lục 02 được thay thế bởi Thông tư 51/2025/TT-BCA.
+
+\bibitem{tanhphp2026plates}
+Tô Anh Pháp, ``Vietnamese license plates,'' Kaggle, 2026. [Online]. Available: \url{https://www.kaggle.com/datasets/tanhphp/vietnamese-license-plates}
+
+\bibitem{topkek2024plates}
+VSFxGriffith, ``Vietnamese License Plates Detection,'' Kaggle, 2024. [Online]. Available: \url{https://www.kaggle.com/datasets/topkek69/vietnamese-license-plates-detection}
+
+\end{thebibliography}
+\appendix
+\renewcommand{\thetable}{\thechapter.\arabic{table}}
+\renewcommand{\thefigure}{\thechapter.\arabic{figure}}
+\renewcommand{\theHtable}{appendix.\thechapter.\arabic{table}}
+\renewcommand{\theHfigure}{appendix.\thechapter.\arabic{figure}}
+
+\input{phu_luc_a}
+\input{phu_luc_b}
+
+\end{document}

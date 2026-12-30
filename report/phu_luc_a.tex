@@ -1,0 +1,70 @@
+\chapter{Thiết lập và minh họa thí nghiệm bổ trợ trên VisDrone}
+\label{app:huan-luyen}
+
+Phụ lục trình bày cấu hình tinh chỉnh detector trên VisDrone-DET và một số hình minh họa, phục vụ đối chiếu kết quả chuyển miền ở Chương~\ref{chap:thuc-nghiem}.
+
+\section{Cấu hình huấn luyện detector}
+YOLO11m chạy trên Tesla T4 với PyTorch 2.11.0 (CUDA 12.8) và Ultralytics 8.4.197; Faster R-CNN chạy trên NVIDIA L4 với PyTorch 2.11.0 (CUDA 13.0) và torchvision 0.26.0 (CUDA 13.0). RF-DETR-M dùng hai NVIDIA L4, thư viện RF-DETR 1.11.2. Bảng~\ref{tab:hyper} trình bày cấu hình huấn luyện trên DET. RF-DETR-M được huấn luyện tối đa 40 epoch với batch 8 mỗi GPU, không tích lũy gradient; cơ chế dừng sớm kết thúc quá trình học sau 28 epoch.
+
+\begin{table}[H]
+  \centering
+  \caption{Siêu tham số huấn luyện ba detector}
+  \label{tab:hyper}
+  \small
+  \begin{tabularx}{\textwidth}{@{}lXXX@{}}
+    \toprule
+    & \textbf{Faster R-CNN} & \textbf{YOLO11m} & \textbf{RF-DETR-M}\\
+    \midrule
+    Ảnh vào & 800--1333 & 640 & 576\\
+    Số epoch & 24; giảm lr sau epoch 16 và 22 & 80; tắt mosaic 10 epoch cuối; patience 20 & Tối đa 40; dừng sớm với patience 8, thực chạy 28\\
+    Optimizer & SGD, lr $0{,}02\times$batch/16, momentum 0,9 & SGD, lr 0,01, cosine, warmup 3 epoch & AdamW, lr $10^{-4}$, lr encoder $1{,}5\times10^{-4}$\\
+    Weight decay & $10^{-4}$ & $5\times10^{-4}$ & $10^{-4}$\\
+    Batch & 4 & 16 & $8\times2$ GPU, không tích lũy\\
+    Chọn checkpoint & mAP DET val cao nhất, epoch 17 & mAP DET val cao nhất, epoch 60 & \textit{best\_total} trên DET val, epoch 24\\
+    \bottomrule
+  \end{tabularx}
+  \nguon{Seed 0 cho cả ba. AMP được ghi bật trong cấu hình YOLO11m và Faster R-CNN; RF-DETR dùng thiết lập thư viện. Epoch đánh số từ 1; nhật ký của RF-DETR đánh số từ 0 nên epoch 24 tương ứng chỉ số 23 trên Hình~\ref{fig:curve-rfdetr}.}
+\end{table}
+
+\section{Đường cong huấn luyện}
+
+\begin{figure}[H]
+  \centering
+  \Hinh{figures/train_curve_yolo11m.png}{0.92\linewidth}
+  \caption{YOLO11m: diễn biến hàm mất mát và mAP trên DET val qua 80 epoch; checkpoint chọn tại epoch 60.}
+  \label{fig:curve-yolo}
+\end{figure}
+
+\begin{figure}[H]
+  \centering
+  \Hinh{figures/train_curve_frcnn.png}{0.92\linewidth}
+  \caption{Faster R-CNN: diễn biến hàm mất mát và mAP trên DET val qua 24 epoch; checkpoint chọn tại epoch 17.}
+  \label{fig:curve-frcnn}
+\end{figure}
+
+\begin{figure}[H]
+  \centering
+  \Hinh{figures/train_curve_rfdetr.png}{0.92\linewidth}
+  \caption{RF-DETR-M: diễn biến hàm mất mát và mAP trên DET val qua 28 epoch; checkpoint chọn tại epoch 24 (chỉ số 23 trong nhật ký).}
+  \label{fig:curve-rfdetr}
+\end{figure}
+
+\section{Minh họa theo vết bằng ByteTrack trên VisDrone}
+
+\begin{figure}[H]
+  \centering
+  \begin{subfigure}[t]{0.32\linewidth}\centering
+    \Hinh{figures/appendix_b/yolo11m_bytetrack.jpg}{\linewidth}
+    \caption{YOLO11m.}
+  \end{subfigure}\hfill
+  \begin{subfigure}[t]{0.32\linewidth}\centering
+    \Hinh{figures/appendix_b/frcnn_r50_bytetrack.jpg}{\linewidth}
+    \caption{Faster R-CNN.}
+  \end{subfigure}\hfill
+  \begin{subfigure}[t]{0.32\linewidth}\centering
+    \Hinh{figures/appendix_b/rfdetr_m_bytetrack.jpg}{\linewidth}
+    \caption{RF-DETR-M.}
+  \end{subfigure}
+  \caption{Kết quả suy luận của ba detector tinh chỉnh kết hợp ByteTrack tại cùng một khung hình (frame 150, chuỗi \texttt{uav0000297\_02761\_v}). Các vệt màu minh họa quỹ đạo được dự đoán; một khung hình riêng lẻ không đủ để đánh giá tính liên tục của ID.}
+  \label{fig:bytetrack-visdrone}
+\end{figure}

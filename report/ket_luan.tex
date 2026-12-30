@@ -1,7 +1,7 @@
 \addchap{Kết luận và hướng phát triển}
 \label{chap:ket-luan}
 
-Đồ án xây dựng bộ dữ liệu 200 đoạn video camera giao thông Việt Nam gồm 16.000 khung hình được rà soát nhãn hộp bao và định danh, rồi dùng bộ này để chọn cấu hình cho ứng dụng. Trong sáu tổ hợp phát hiện -- theo vết được so sánh, YOLO11m với ByteTrack đạt HOTA gộp 63,22\% và IDF1 71,95\% ở 70,85 FPS trên NVIDIA L4, cao nhất về cả độ chính xác và tốc độ. Khi coi năm lớp xe quan trọng như nhau, RF-DETR-M với ByteTrack dẫn đầu nhờ theo vết tốt hơn xe buýt và xe đạp. Ô tô được theo vết tốt hơn rõ rệt so với xe máy; các lớp ít mẫu và lỗi phân loại xe tải vẫn là hạn chế chung.
+Đồ án xây dựng bộ dữ liệu 200 đoạn video camera giao thông Việt Nam gồm 16.000 khung hình được rà soát nhãn hộp bao và định danh, rồi dùng bộ này để chọn cấu hình cho ứng dụng. Trong chín tổ hợp phát hiện -- theo vết được so sánh, YOLO11m với OC-SORT đạt HOTA gộp 64,17\% và IDF1 72,54\%, cao nhất về độ chính xác, ở 68,10 FPS trên NVIDIA L4. YOLO11m với ByteTrack nhanh nhất (68,87 FPS) và chỉ thấp hơn 0,95 điểm HOTA. Khi coi năm lớp xe quan trọng như nhau, RF-DETR-M với ByteTrack dẫn đầu nhờ theo vết tốt hơn xe buýt và xe đạp. Ô tô được theo vết tốt hơn rõ rệt so với xe máy; các lớp ít mẫu và lỗi phân loại xe tải vẫn là hạn chế chung.
 
 Thí nghiệm tinh chỉnh trên VisDrone cho thấy cải thiện trên dữ liệu nguồn không bảo đảm cải thiện trong môi trường triển khai: cả ba detector tinh chỉnh đều giảm HOTA trên camera giao thông. Vì vậy ứng dụng dùng trọng số COCO cho camera giao thông, và cần dữ liệu huấn luyện gần với điều kiện sử dụng thực tế hơn.
 
@@ -9,7 +9,7 @@ Với biển số, luồng PaddleOCR kèm luật biển số Việt Nam đọc �
 
 Nhóm cũng xây dựng ứng dụng giám sát giao thông có khả năng phát hiện phương tiện, duy trì ID, đọc biển số, đếm xe qua vạch, ước lượng tốc độ, phân tích lưu lượng, lưu trữ minh chứng và xuất dữ liệu. Cấu hình mặc định YOLO11n COCO với ByteTrack hướng tới máy không có GPU, nhưng YOLO11n chưa được đo trên dữ liệu có nhãn. Mô hình tìm biển số đạt mAP50 98,4\% trên 81 ảnh kiểm thử nhưng chưa được đo trên video camera; ước lượng tốc độ chưa có dữ liệu đối chứng.
 
-Hướng phát triển trọng tâm là mở rộng tập dữ liệu lên ít nhất 300 đoạn có nhãn, ưu tiên xe đạp, xe tải, xe buýt và các điều kiện quan sát khác nhau; chia tập huấn luyện và kiểm thử theo camera hoặc phiên quay rồi tinh chỉnh detector trên miền đích. Với theo vết, nhóm cần đánh giá thêm các thuật toán còn lại, tối ưu ngưỡng ghép cặp và tinh chỉnh mạng ngoại hình trên ảnh xe, nhằm giảm đứt quỹ đạo và đổi ID.
+Hướng phát triển trọng tâm là mở rộng tập dữ liệu lên ít nhất 300 đoạn có nhãn, ưu tiên xe đạp, xe tải, xe buýt và các điều kiện quan sát khác nhau; chia tập huấn luyện và kiểm thử theo camera hoặc phiên quay rồi tinh chỉnh detector trên miền đích. Với theo vết, nhóm cần đánh giá thêm SORT và BoT-SORT trên camera giao thông, tối ưu ngưỡng ghép cặp và tinh chỉnh mạng ngoại hình trên ảnh xe, nhằm giảm đứt quỹ đạo và đổi ID.
 
 \section*{Hướng phát triển của ứng dụng}
 \label{sec:huong-phat-trien}
