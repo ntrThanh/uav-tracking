@@ -66,6 +66,8 @@ nohup.out
 # Local tracking results and model artifacts
 outputs/tracking_app/
 !tracking_app/models/ocr/**/inference.onnx
+!tracking_app/models/reid/*.onnx
+tracking_app/traffic_core.*
 
 # Python testing
 .pytest_cache/
