@@ -48,6 +48,8 @@ def self_test(video: str, report: str) -> int:
         store.set_count_line(session, CountLine(0.0, 0.5, 1.0, 0.5))
         for path in export_session(store, session, Path(folder) / "kết quả", FORMATS):
             lines.append(f"OK   {path.name}: {path.stat().st_size} bytes")
+        # Written before the folder is deleted: on Windows that fails if the app left a file open.
+        Path(report).write_text("\n".join(lines) + "\n", encoding="utf-8")
     import tkinter
     root = tkinter.Tk()
     lines.append(f"OK   Tk {root.tk.call('info', 'patchlevel')}")
@@ -62,7 +64,8 @@ def main() -> int:
         try:
             return self_test(sys.argv[2], sys.argv[3])
         except Exception:
-            Path(sys.argv[3]).write_text(traceback.format_exc(), encoding="utf-8")
+            with open(sys.argv[3], "a", encoding="utf-8") as report:
+                report.write(traceback.format_exc())
             return 1
     log_path = None
     try:

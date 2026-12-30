@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import json
 import sqlite3
+from contextlib import contextmanager
 from shutil import copy2
 from pathlib import Path
 from typing import Iterator
@@ -65,12 +66,18 @@ class SessionStore:
             if "source_uri" not in {row["name"] for row in db.execute("PRAGMA table_info(sessions)")}:
                 db.execute("ALTER TABLE sessions ADD COLUMN source_uri TEXT")
 
-    def _db(self) -> sqlite3.Connection:
+    @contextmanager
+    def _db(self) -> Iterator[sqlite3.Connection]:
+        """Commit on success, roll back on error, and always close: Windows cannot move or delete an open file."""
         db = sqlite3.connect(self.path, timeout=10)
-        db.row_factory = sqlite3.Row
-        # Fewer fsyncs; a crash can lose the last transaction but cannot corrupt the database.
-        db.execute("PRAGMA synchronous=NORMAL")
-        return db
+        try:
+            db.row_factory = sqlite3.Row
+            # Fewer fsyncs; a crash can lose the last transaction but cannot corrupt the database.
+            db.execute("PRAGMA synchronous=NORMAL")
+            with db:
+                yield db
+        finally:
+            db.close()
 
     def start(self, session_id: str, kind: str, label: str, started: str, settings_json: str,
               source_uri: str | None = None) -> None:
@@ -197,16 +204,13 @@ class SessionStore:
     def rows(self, session_id: str, by_track: bool = False, chunk: int = 4096) -> Iterator[list[tuple]]:
         """Chunks of (frame, time, track, x1, y1, x2, y2, class, confidence), so long sessions stay out of memory."""
         order = "track_id, frame_id" if by_track else "frame_id, track_id"
-        db = self._db()
-        try:
+        with self._db() as db:
             cursor = db.cursor()
             cursor.row_factory = None
             cursor.execute(f"""SELECT frame_id,video_time,track_id,x1,y1,x2,y2,class_name,confidence
                 FROM points WHERE session_id=? ORDER BY {order}""", (session_id,))
             while rows := cursor.fetchmany(chunk):
                 yield rows
-        finally:
-            db.close()
 
     def plates(self, session_id: str) -> dict[int, str]:
         with self._db() as db:
