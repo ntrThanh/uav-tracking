@@ -34,7 +34,10 @@
 | Tài nguyên | Đường dẫn | Ghi chú |
 |---|---|---|
 | **GitHub Repository (mã nguồn)** | https://github.com/ntrThanh/uav-tracking | Repo công khai, nhánh `main` (gồm mã nguồn nghiên cứu, ứng dụng desktop `tracking_app`, báo cáo LaTeX tại `report/`) |
+| **Bản đóng gói ứng dụng (Windows, Linux)** | https://github.com/ntrThanh/uav-tracking/releases/tag/app-v1.0.0 | Phiên bản 1.0.0 — giải nén và chạy ngay, không cần cài Python (xem mục 5) |
 | **Hugging Face Dataset (tập CCTV thực tế)** | https://huggingface.co/datasets/ntrThanh05/clips-tests-annotations | Công khai — 202 chuỗi video (~10 FPS, 18.472 ảnh, 132.731 box, 5.740 track), định dạng YOLO + MOTChallenge |
+| **Hugging Face Dataset (tập biển số xe)** | https://huggingface.co/datasets/ntrThanh05/vietnamese-license-plate-ocr-244 | Cần gửi yêu cầu truy cập — 244 ảnh biển số Việt Nam đã cắt kèm nhãn Pascal VOC, dùng để đánh giá bước đọc biển số (xem mục 3.3) |
+| **Kaggle Dataset (huấn luyện mô hình tìm biển số)** | https://www.kaggle.com/datasets/tanhphp/vietnamese-license-plates<br>https://www.kaggle.com/datasets/topkek69/vietnamese-license-plates-detection | Công khai — hai bộ ảnh biển số Việt Nam có nhãn hộp bao, dùng để huấn luyện mô hình tìm biển số `plate_yolo11s` (xem mục 3.4) |
 | **VisDrone2019 Dataset (chính thức)** | https://github.com/VisDrone/VisDrone-Dataset | VisDrone2019-DET (huấn luyện detector) và VisDrone2019-MOT (đánh giá tracking) |
 | **Video CCTV gốc (Kaggle)** | https://www.kaggle.com/datasets/tiendq/clips-tests | 200 clip giao thông đường phố Việt Nam (1920×1080 @ 30 FPS) |
 
@@ -110,6 +113,63 @@ data/clips-tests-annotations/
 └── inference_stats.json
 ```
 
+### 3.3. Tập dữ liệu biển số xe Việt Nam
+
+Tập dữ liệu `ntrThanh05/vietnamese-license-plate-ocr-244` gồm **244 ảnh biển số đã cắt sẵn** (`.jpg`), mỗi ảnh kèm một tệp nhãn Pascal VOC (`.xml`) cùng tên; chuỗi ký tự của biển nằm ở trường `<object><name>`. Nhóm dùng tập này để đánh giá bước đọc biển số của ứng dụng, không dùng để huấn luyện.
+
+Biển số có thể dùng để nhận ra phương tiện, nên tập dữ liệu đặt ở chế độ **duyệt quyền truy cập**. Các bước tải:
+
+1. Đăng nhập Hugging Face, mở https://huggingface.co/datasets/ntrThanh05/vietnamese-license-plate-ocr-244 và gửi yêu cầu truy cập, ghi rõ mục đích sử dụng.
+2. Sau khi được duyệt, tạo access token (quyền đọc) trong phần cài đặt tài khoản, rồi chạy:
+
+```bash
+pip install huggingface_hub
+hf auth login
+hf download ntrThanh05/vietnamese-license-plate-ocr-244 --repo-type dataset --local-dir data/vietnamese-license-plate-ocr-244
+```
+
+**Kết quả đọc biển số trên 244 ảnh:**
+
+| Phiên bản | Đọc đúng toàn bộ biển | Không đọc được |
+|---|---|---|
+| Trước cải tiến | 119/244 (48,8%) | 25 ảnh |
+| Sau cải tiến (bản hiện tại) | 178/244 (73,0%) | 8 ảnh |
+
+Một biển chỉ được tính là đúng khi khớp tất cả ký tự, không xét dấu gạch, dấu chấm và khoảng trắng. Bản hiện tại dùng khung chữ nghiêng, xoay thẳng dòng chữ trước khi đọc, phóng to ảnh 3 lần và mở rộng luật định dạng biển số Việt Nam.
+
+> **Lưu ý:** Cấu hình hiện tại được chọn trên chính 244 ảnh này, nên con số 73,0% có thể cao hơn kết quả trên dữ liệu mới.
+
+### 3.4. Dữ liệu huấn luyện mô hình tìm biển số
+
+Mô hình tìm biển số `plate_yolo11s` (YOLO11s, một lớp) do nhóm huấn luyện trên hai bộ dữ liệu công khai trên Kaggle:
+
+| Bộ dữ liệu | Tác giả | Giấy phép | Huấn luyện | Kiểm định | Kiểm thử |
+|---|---|---|---|---|---|
+| https://www.kaggle.com/datasets/tanhphp/vietnamese-license-plates | Tô Anh Pháp | Apache 2.0 | 1.952 | 229 | 73 |
+| https://www.kaggle.com/datasets/topkek69/vietnamese-license-plates-detection | VSFxGriffith | MIT | 4.531 | 489 | 8 |
+| Tổng số ảnh (số biển) |  |  | 6.483 (7.961) | 718 (865) | 81 (102) |
+
+Tải và giải nén (khoảng 2,4 GB):
+
+```bash
+mkdir -p data/plates && cd data/plates
+curl -fL -o tanhphp.zip https://www.kaggle.com/api/v1/datasets/download/tanhphp/vietnamese-license-plates
+curl -fL -o topkek69.zip https://www.kaggle.com/api/v1/datasets/download/topkek69/vietnamese-license-plates-detection
+python -m zipfile -e tanhphp.zip tanhphp
+python -m zipfile -e topkek69.zip topkek69
+```
+
+Cách gộp: quy mọi nhãn về một lớp `plate`, bỏ 49 ảnh trùng nhau, giữ riêng phần kiểm thử có sẵn, các ảnh còn lại chia ngẫu nhiên khoảng 90% huấn luyện và 10% kiểm định. Mô hình huấn luyện 60 epoch từ trọng số `yolo11s.pt`, ảnh 640×640, batch 32.
+
+**Kết quả tìm biển số:**
+
+| Tập | Precision | Recall | mAP50 | mAP50-95 |
+|---|---|---|---|---|
+| Kiểm định (718 ảnh) | 97,7% | 98,9% | 99,3% | 87,1% |
+| Kiểm thử (81 ảnh) | 98,7% | 93,1% | 98,4% | 75,2% |
+
+> **Lưu ý:** Khoảng 7% ảnh kiểm định gần giống ảnh huấn luyện, và cả hai tập cùng nguồn với dữ liệu huấn luyện. Mô hình chưa được đánh giá trên video camera.
+
 ---
 
 ## 4. Tổ chức thư mục dự án
@@ -136,18 +196,21 @@ uav-tracking/
 │   └── notebooks/                  # Notebook EDA, huấn luyện và so sánh trên Kaggle/Colab
 ├── tracking_app/                   # Ứng dụng desktop giám sát giao thông (Tkinter + ONNX Runtime)
 │   ├── __main__.py, check.py       # Điểm vào ứng dụng và kiểm tra môi trường trước khi chạy
-│   ├── config.py, models.json      # Quản lý cấu hình và danh mục mô hình ONNX
-│   ├── runner.py, storage.py       # SessionRunner đa luồng và lưu trữ SQLite + ảnh minh chứng
-│   ├── evidence.py, excel.py       # Lưu ảnh chụp quỹ đạo/xe/biển số và xuất báo cáo Excel
-│   ├── heatmap.py                  # Tính bản đồ nhiệt lưu lượng / mật độ / dừng đỗ
+│   ├── bootstrap.py, models.json   # Nối các module và danh mục mô hình ONNX
+│   ├── config/, catalog/, i18n/    # Cấu hình mặc định, danh sách mô hình và bản dịch
+│   ├── sessions/, storage/         # Chạy phiên đa luồng, lưu trữ SQLite và ảnh minh chứng
+│   ├── counting/, speed/           # Đếm xe qua vạch và ước lượng tốc độ
+│   ├── rendering/, reporting/      # Vẽ kết quả, bản đồ nhiệt và xuất MP4, Excel, CSV, JSON, MOT
 │   ├── export_onnx.py              # Xuất checkpoint YOLO .pt sang .onnx
 │   ├── quantize_onnx.py            # Lượng tử hóa và kiểm chứng mô hình ONNX (INT8/W8A16)
 │   ├── engine/                     # Runtime ONNX độc lập, đọc nguồn video/RTSP/USB và bộ tracker
 │   ├── vehicle/, plate/, ocr/      # Các khối phát hiện xe, phát hiện biển số và đọc biển số (PP-OCRv5 ONNX)
 │   ├── pipeline/, tracking/        # Ghép nối pipeline suy luận theo từng khung hình
+│   ├── native/                     # Phần Rust: đếm xe, thống kê lưu lượng, ghi tệp và mã hóa MP4
 │   ├── plugins/                    # Thư mục mở rộng backend tùy chỉnh
 │   ├── models/                     # Mô hình ONNX (OCR PP-OCRv5 kèm sẵn; YOLO .onnx đặt trong vehicle/, plate/)
-│   └── ui/                         # Giao diện desktop Tkinter (desktop.py, layout.py, heatmap_window.py, ...)
+│   └── ui/                         # Giao diện desktop Tkinter (desktop.py, live_page.py, results_page.py, ...)
+├── installer/                      # Đóng gói ứng dụng cho Windows và Linux
 ├── results/tables/                 # Các bảng kết quả thực nghiệm (CSV)
 ├── tests/                          # Bộ kiểm thử tự động (engine, tracking_app, OCR, heatmap)
 ├── docs/                           # Tài liệu kỹ thuật, thiết kế kiến trúc và ôn vấn đáp
@@ -161,14 +224,38 @@ uav-tracking/
 
 Ứng dụng `tracking_app` là phần mềm desktop viết bằng **Python + Tkinter**, suy luận toàn bộ mô hình phát hiện xe, phát hiện biển số và đọc ký tự biển số (PP-OCRv5) trực tiếp bằng **ONNX Runtime** (không cần trình duyệt, không cần cài PaddleOCR SDK).
 
-### Bước 1: Tải mã nguồn từ GitHub
+### Cách 1: Tải bản đóng gói (khuyên dùng)
+
+Bản đóng gói đã có sẵn Python, thư viện và toàn bộ mô hình, không cần cài đặt gì thêm. Tải tại trang phát hành https://github.com/ntrThanh/uav-tracking/releases/tag/app-v1.0.0:
+
+| Hệ điều hành | Tệp tải về | Dung lượng |
+|---|---|---|
+| Windows 64-bit | https://github.com/ntrThanh/uav-tracking/releases/download/app-v1.0.0/GiamSatGiaoThong-Windows.zip | 248 MB |
+| Linux 64-bit (Ubuntu 22.04 trở lên) | https://github.com/ntrThanh/uav-tracking/releases/download/app-v1.0.0/GiamSatGiaoThong-Linux.tar.gz | 278 MB |
+
+- **Windows:** giải nén toàn bộ tệp `.zip`, mở thư mục `GiamSatGiaoThong` rồi bấm đúp vào `GiamSatGiaoThong.exe`. Nếu hiện "Windows protected your PC" (ứng dụng chưa có chữ ký số), bấm **More info**, rồi **Run anyway**.
+- **Linux:** giải nén rồi bấm đúp vào `GiamSatGiaoThong`, hoặc chạy các lệnh sau:
+
+```bash
+curl -fLO https://github.com/ntrThanh/uav-tracking/releases/download/app-v1.0.0/GiamSatGiaoThong-Linux.tar.gz
+tar -xzf GiamSatGiaoThong-Linux.tar.gz
+./GiamSatGiaoThong/GiamSatGiaoThong
+```
+
+Bản đóng gói lưu kết quả và cài đặt tại `%LOCALAPPDATA%\GiamSatGiaoThong` (Windows) hoặc `~/.local/share/GiamSatGiaoThong` (Linux). Cách sử dụng xem ở mục 6.
+
+### Cách 2: Chạy từ mã nguồn
+
+Dành cho người muốn xem hoặc sửa mã nguồn. Thực hiện lần lượt 4 bước dưới đây.
+
+#### Bước 1: Tải mã nguồn từ GitHub
 
 ```bash
 git clone https://github.com/ntrThanh/uav-tracking.git
 cd uav-tracking
 ```
 
-### Bước 2: Tạo môi trường Python và cài đặt thư viện
+#### Bước 2: Tạo môi trường Python và cài đặt thư viện
 
 Yêu cầu **Python 3.10+** có hỗ trợ Tkinter (trên Ubuntu/Debian cài thêm `sudo apt install python3-tk` nếu thiếu):
 
@@ -179,22 +266,29 @@ python -m pip install --upgrade pip
 python -m pip install -r tracking_app/requirements.txt
 ```
 
-### Bước 3: Chuẩn bị mô hình ONNX
-
-- **Mô hình OCR biển số (PP-OCRv5)** đã có sẵn trong repo tại `tracking_app/models/ocr/` (gồm `PP-OCRv5_mobile_det/inference.onnx` và `latin_PP-OCRv5_mobile_rec/inference.onnx`).
-- **3 mô hình YOLO ONNX** (`yolo11n.onnx`, `best_yolo11m.onnx`, `plate_yolo11s.onnx`) không lưu trên Git do dung lượng lớn. Để tự xuất sang ONNX từ checkpoint `.pt` (cần PyTorch + Ultralytics):
+Phần đếm xe, biểu đồ lưu lượng và xuất file viết bằng Rust, cần dựng một lần (máy phải có [Rust](https://rustup.rs) và trình biên dịch C++). Nếu bỏ qua, ứng dụng vẫn theo vết xe nhưng không đếm và không xuất file được:
 
 ```bash
-python -m pip install -r tracking_app/requirements-export.txt
-python -m tracking_app.export_onnx
+python -m tracking_app.build_native
 ```
 
-Sau khi xuất, các tệp sẽ nằm đúng vị trí khai báo trong `tracking_app/models.json`:
+#### Bước 3: Chuẩn bị mô hình ONNX
+
+- **Mô hình OCR biển số (PP-OCRv5)** đã có sẵn trong repo tại `tracking_app/models/ocr/` (gồm `PP-OCRv5_mobile_det/inference.onnx` và `latin_PP-OCRv5_mobile_rec/inference.onnx`).
+- **3 mô hình YOLO ONNX** (`yolo11n.onnx`, `best_yolo11m.onnx`, `plate_yolo11s.onnx`) không lưu trên Git do dung lượng lớn mà đăng tại [GitHub Releases `models-v1`](https://github.com/ntrThanh/uav-tracking/releases/tag/models-v1). Tải về bằng các lệnh sau (khoảng 130 MB), chạy từ thư mục gốc của repo; trên Windows PowerShell thay `curl` bằng `curl.exe`:
+
+```bash
+curl -fL --create-dirs -o tracking_app/models/vehicle/yolo11n.onnx https://github.com/ntrThanh/uav-tracking/releases/download/models-v1/yolo11n.onnx
+curl -fL --create-dirs -o tracking_app/models/vehicle/best_yolo11m.onnx https://github.com/ntrThanh/uav-tracking/releases/download/models-v1/best_yolo11m.onnx
+curl -fL --create-dirs -o tracking_app/models/plate/plate_yolo11s.onnx https://github.com/ntrThanh/uav-tracking/releases/download/models-v1/plate_yolo11s.onnx
+```
+
+Sau khi tải, các tệp sẽ nằm đúng vị trí khai báo trong `tracking_app/models.json`:
 - `tracking_app/models/vehicle/yolo11n.onnx` (mặc định cho camera đường phố)
 - `tracking_app/models/vehicle/best_yolo11m.onnx` (tinh chỉnh trên VisDrone cho góc nhìn UAV/drone)
 - `tracking_app/models/plate/plate_yolo11s.onnx` (phát hiện vùng biển số xe)
 
-### Bước 4: Kiểm tra môi trường và khởi chạy ứng dụng
+#### Bước 4: Kiểm tra môi trường và khởi chạy ứng dụng
 
 ```bash
 # Kiểm tra thư viện và mô hình trước khi mở cửa sổ
@@ -215,44 +309,48 @@ python -m tracking_app
 
 ## 6. Hướng dẫn sử dụng ứng dụng (`tracking_app`)
 
-Giao diện desktop gồm **3 trang chính** ở thanh điều hướng bên trái. Tại mỗi thời điểm hệ thống chạy một phiên suy luận (session); cấu hình lưu tại `outputs/tracking_app/settings.json`, lịch sử và quỹ đạo lưu tại `outputs/tracking_app/sessions.sqlite3`, ảnh minh chứng lưu tại `outputs/tracking_app/evidence/<session_id>/`.
+Giao diện có tiếng Việt và tiếng Anh, đổi ở góc dưới bên trái, gồm **3 trang chính**: `Phân tích`, `Kết quả` và `Cài đặt`. Tại mỗi thời điểm hệ thống chạy một phiên; khi chạy từ mã nguồn, cấu hình lưu tại `outputs/tracking_app/settings.json`, lịch sử và quỹ đạo lưu tại `outputs/tracking_app/sessions.sqlite3`, ảnh minh chứng lưu tại `outputs/tracking_app/evidence/<session_id>/`.
 
-### 6.1. Trang `Live monitor` (Giám sát trực tiếp)
+### 6.1. Trang `Phân tích`
 
-1. **Chọn nguồn đầu vào:**
-   - `video`: bấm **Browse** chọn tệp video cục bộ (`.mp4`, `.avi`, `.mov`, `.mkv`, `.webm`). Phiên tự kết thúc khi hết video.
-   - `rtsp`: nhập đường dẫn luồng `rtsp://...`.
-   - `usb`: nhập chỉ số camera USB (`0`–`32`).
-2. **Hiệu chuẩn đo tốc độ *(tùy chọn)*:**
-   - Bấm **Calibrate speed** → nhấp chọn 4 góc của một hình chữ nhật trên mặt đường theo thứ tự vòng quanh (cạnh `1 → 2` cắt ngang mặt đường, cạnh `2 → 3` dọc theo chiều xe chạy), nhập chiều rộng và chiều dài thực tế (mét).
-   - Kiểm tra ảnh **Top view** (vạch làn song song là đạt) rồi bấm **Save**. Giới hạn tốc độ được cấu hình trong thẻ *Speed estimation* ở trang *Model settings*.
-3. **Chạy suy luận:**
-   - Bấm **Start AI** để bắt đầu (hệ thống tự lưu cấu hình hiện tại và hiển thị khung hình kèm bounding box, ID xe, biển số, tốc độ và vệt quỹ đạo; xe vượt quá tốc độ giới hạn được đánh dấu đỏ và tự động chụp ảnh vi phạm).
-   - Bấm **Show details** / **Hide details** để xem bảng phân rã thời gian xử lý theo từng công đoạn (*vehicle detection*, *tracking*, *plate detection*, *OCR*, *speed estimation*).
-   - Bấm **Stop** để dừng phiên bất kỳ lúc nào.
+1. **Chọn nguồn:**
+   - **Tệp video:** bấm **1. Chọn video** (`.mp4`, `.avi`, `.mov`, `.mkv`, `.webm`). Phiên tự kết thúc khi hết video.
+   - **Camera IP:** nhập địa chỉ `rtsp://...`.
+   - **Camera USB:** nhập số camera (`0`–`32`).
+   - Với camera, bật **Ghi hình** nếu muốn xuất video sau khi chạy.
+2. **Vẽ vạch đếm (tùy chọn):** bấm **2. Vẽ vạch đếm**, kéo chuột ngang qua đường rồi bấm **Lưu**. Xe được đếm theo hai chiều khi đi qua vạch; camera cần đứng yên.
+3. **Đo tốc độ (tùy chọn):**
+   - Bấm **Đo tốc độ: Tắt**, nhấp lần lượt 4 góc của một hình chữ nhật trên mặt đường (cạnh `1-2` cắt ngang đường, cạnh `2-3` dọc theo chiều xe chạy), nhập chiều rộng và chiều dài thực tế (mét).
+   - Kiểm tra ảnh **Nhìn từ trên** (các vạch làn song song là đạt) rồi bấm **Lưu**.
+4. **Chạy:**
+   - Bấm **3. Bắt đầu**. Màn hình hiện hộp xe, số xe, biển số, tốc độ, vệt đường đi và số xe đếm được theo từng chiều; xe quá tốc độ được tô đỏ và chụp ảnh.
+   - Bấm **Chi tiết** để xem thời gian xử lý của từng bước, bấm **Dừng** để kết thúc sớm.
+   - Khi chạy xong, bấm **Xem kết quả**.
 
-### 6.2. Trang `Session history` (Lịch sử phiên, bản đồ nhiệt & xuất Excel)
+### 6.2. Trang `Kết quả`
 
-1. **Chọn phiên và tra cứu:** Chọn phiên ở danh sách trên cùng; dùng ô tìm kiếm để lọc theo **biển số** hoặc **Track ID**, hoặc tick **Speeding only** để chỉ xem xe vượt tốc độ.
-2. **Xem minh chứng của từng xe:** Nhấp vào một dòng trong bảng để xem:
-   - **Quỹ đạo di chuyển** vẽ trên khung hình cuối cùng nhìn thấy phương tiện (đánh dấu điểm đầu, điểm cuối và hộp bao cuối).
-   - **Ảnh chụp phương tiện** (vehicle snapshot), **ảnh chụp biển số** (plate snapshot — vẫn giữ lại kể cả khi OCR chưa đọc được) và **ảnh vi phạm tốc độ** (nhấp vào để phóng to).
-3. **Thử đọc lại biển số (`Retry selected OCR`):** Nếu một biển số bị đọc sai hoặc trống, có thể vào *Model settings* chỉnh tham số tiền xử lý OCR (hệ số phóng to, chế độ tương phản CLAHE, độ sắc nét, sửa định dạng biển số Việt Nam `vn`), quay lại chọn dòng xe đó rồi bấm **Retry selected OCR** mà không cần chạy lại cả video.
-4. **Phân tích bản đồ nhiệt (`Heatmap`):**
-   - Bấm **Heatmap** để mở cửa sổ phân tích mật độ giao thông từ quỹ đạo đã lưu trong SQLite với 3 chế độ:
-     - *Occupancy*: thời gian hiện diện (vehicle-seconds) trên từng ô 40×40 px (phát hiện điểm ùn tắc).
-     - *Traffic flow*: số lượng phương tiện phân biệt đi qua từng vị trí (xác định làn chính và hướng rẽ).
-     - *Slow / stopped*: khu vực xe di chuyển chậm hoặc dừng đỗ bất thường.
-   - Hỗ trợ lọc theo lớp xe, khoảng thời gian video (**From / To**), chỉnh độ mờ và lưu ảnh PNG (**Save image**).
-5. **Xuất báo cáo Excel (`Export Excel`):**
-   - Bấm **Export Excel** để lưu tệp `.xlsx` kèm thư mục ảnh minh chứng bên cạnh, gồm các sheet `Vehicles` (đầy đủ ID, lớp, biển số, tốc độ, đường dẫn ảnh), `Speeding` (danh sách xe vượt tốc độ) và `Heatmap` (tổng hợp theo lưới 8×6 kèm 3 ảnh bản đồ nhiệt).
+1. **Lưu lượng:** xem số xe theo chiều, biểu đồ lưu lượng theo thời gian và bảng theo loại xe. Bấm **Sửa vạch đếm** để đếm lại với vạch khác mà không cần chạy lại video.
+2. **Danh sách xe:**
+   - Nhập vào ô **Tìm biển số** để lọc, hoặc chọn **Chỉ xe quá tốc độ**.
+   - Nhấp vào một xe để xem **Đường đi**, ảnh xe, ảnh biển số (giữ lại cả khi không đọc được chữ) và ảnh quá tốc độ.
+   - Nếu biển số đọc sai hoặc trống, chỉnh phần đọc biển số trong `Cài đặt`, quay lại chọn xe rồi bấm **Đọc lại biển số**.
+3. **Bản đồ nhiệt:**
+   - Ba chế độ: **Nơi có xe lâu nhất**, **Nơi nhiều xe qua nhất** và **Nơi xe chậm hoặc dừng**.
+   - Lọc theo loại xe và khoảng thời gian, chỉnh độ đậm và bấm **Lưu ảnh** để lưu.
+4. **Xuất file:** chọn các loại tệp cần lấy rồi bấm **Chọn thư mục và xuất**.
+   - `video.mp4`: video đã vẽ hộp xe, biển số, đường đi, vạch và số đếm (không có âm thanh; cần giữ lại video gốc).
+   - `report.xlsx`: báo cáo Excel gồm danh sách xe, xe quá tốc độ, đường đi, bản đồ nhiệt và lưu lượng, kèm thư mục ảnh.
+   - `flow.csv`: lưu lượng theo từng giây và từng loại xe.
+   - `tracks.json`: thông tin video, các lượt qua vạch và quỹ đạo từng xe.
+   - `tracks_mot.txt`: kết quả theo vết ở định dạng MOTChallenge.
 
-### 6.3. Trang `Model settings` (Cấu hình mô hình & thuật toán)
+### 6.3. Trang `Cài đặt`
 
-- **Vehicle / Plate Detection:** Chọn mô hình ONNX (`coco_yolo11n_onnx` cho camera đường phố hoặc `visdrone_yolo11m_onnx` cho góc nhìn UAV), chọn lớp xe cần theo dõi, ngưỡng confidence/IoU, bước nhảy khung hình (**Process every Nth frame**) và chu kỳ phát hiện biển số.
-- **Tracking:** Chọn một trong 5 thuật toán (`bytetrack`, `botsort`, `ocsort`, `deepsort`, `sort`) và ngưỡng khởi tạo track.
-- **OCR & Tiền xử lý:** Chọn backend (`paddle_onnx_direct` mặc định, `paddleocr_onnx` hoặc `none`), hệ số phóng to crop biển số, chế độ tương phản (`auto` / CLAHE), lề crop và chế độ chuẩn hóa định dạng biển số Việt Nam (`vn`).
-- Mỗi thẻ cấu hình đều có nút **Save** (lưu riêng thẻ đó) và **Reset defaults** (khôi phục mặc định cho thẻ đó).
+- **Cảnh quay:** **Camera đường phố** (YOLO11n) hoặc **Drone** (YOLO11m tinh chỉnh trên VisDrone).
+- **Xử lý:** **Nhanh** (xử lý 1 trên 3 khung hình) hoặc **Kỹ** (xử lý mọi khung hình).
+- **Giới hạn tốc độ (km/h):** ngưỡng để đánh dấu xe quá tốc độ.
+- **Hiện nâng cao:** mở toàn bộ tham số, gồm mô hình và ngưỡng phát hiện, 5 thuật toán theo vết (`bytetrack`, `botsort`, `ocsort`, `deepsort`, `sort`), bộ đọc chữ, cách xử lý ảnh biển số và định dạng biển số Việt Nam (`vn`).
+- Mỗi thẻ nâng cao có nút **Lưu** và **Mặc định** riêng.
 
 ---
 

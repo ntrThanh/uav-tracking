@@ -1,0 +1,22 @@
+% Hình 3.1: luồng dữ liệu của ứng dụng, chỉ nêu chức năng của từng khối.
+\begin{tikzpicture}[font=\small, node distance=7mm and 9mm,
+    box/.style={draw, rounded corners=2pt, align=center, minimum height=11mm, text width=2.7cm, fill=black!4},
+    opt/.style={box, dashed, fill=white},
+    arr/.style={-{Stealth[length=2mm]}, thick}]
+  \node[box] (src) {Nguồn video\\hoặc camera};
+  \node[box, right=of src] (det) {Phát hiện\\phương tiện};
+  \node[box, right=of det] (trk) {Theo vết\\phương tiện};
+  \node[box, right=of trk] (spd) {Ước lượng\\tốc độ};
+  \node[opt, below=of trk] (plt) {Phát hiện\\biển số};
+  \node[opt, left=of plt] (ocr) {Đọc và sửa\\biển số};
+  \node[box, right=of plt] (sto) {Lưu trữ và\\xuất báo cáo};
+  \node[box, left=of ocr] (ui) {Giao diện\\người dùng};
+  \draw[arr] (src) -- (det);
+  \draw[arr] (det) -- (trk);
+  \draw[arr] (trk) -- (spd);
+  \draw[arr] (trk) -- (plt);
+  \draw[arr] (plt) -- (ocr);
+  \draw[arr] (spd) -- (sto);
+  \draw[arr] (ocr.south) -- ++(0,-3mm) -| ([xshift=-4mm]sto.south);
+  \draw[arr] ([xshift=4mm]sto.south) -- ++(0,-6mm) -| (ui.south);
+\end{tikzpicture}

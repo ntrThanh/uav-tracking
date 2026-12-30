@@ -1,0 +1,422 @@
+\chapter{Thực nghiệm và đánh giá}
+\label{chap:thuc-nghiem}
+
+\section{Thiết lập thực nghiệm}
+\label{sec:thiet-lap}
+
+\subsection{Môi trường thực nghiệm}
+
+Ba detector YOLO11m, Faster R-CNN và RF-DETR-M được đánh giá với trọng số tiền huấn luyện COCO và trọng số tinh chỉnh trên VisDrone. Các kịch bản E1 và E3 trên camera giao thông chạy trên NVIDIA RTX 3060 dùng chung với tác vụ khác, nên tốc độ chỉ có ý nghĩa so sánh tương đối. Kịch bản E4 chạy bằng ONNX Runtime trên NVIDIA L4. Bước đọc biển số (E5) chạy trên CPU AMD Ryzen 7 7730U với hai luồng. Mọi phép đo dùng batch 1 và chưa gồm hiển thị, ghi dữ liệu của ứng dụng. Cấu hình huấn luyện trên VisDrone được trình bày trong Phụ lục~\ref{app:huan-luyen}.
+
+\subsection{Kịch bản thực nghiệm}
+
+Thực nghiệm gồm năm kịch bản trong Bảng~\ref{tab:kich-ban}: ba kịch bản đầu khảo sát detector và trọng số, hai kịch bản sau phục vụ việc chọn thuật toán theo vết và công cụ đọc biển số cho ứng dụng.
+
+\begin{table}[H]
+  \centering\small
+  \caption{Các kịch bản thực nghiệm}
+  \label{tab:kich-ban}
+  \begin{tabularx}{\linewidth}{@{}l>{\raggedright\arraybackslash}p{3.7cm}>{\raggedright\arraybackslash}X>{\raggedright\arraybackslash}p{4.6cm}@{}}
+    \toprule
+    & Dữ liệu & Phương pháp & Mục đích\\
+    \midrule
+    E1 & 200 đoạn video camera giao thông & Ba detector COCO + ByteTrack & Đánh giá cơ sở trên dữ liệu tự xây dựng\\
+    E2 & VisDrone DET/MOT & Ba detector tinh chỉnh + ByteTrack & Khảo sát khả năng thích nghi trên miền UAV\\
+    E3 & Như E1 & Ba detector tinh chỉnh VisDrone + ByteTrack & Đo thay đổi khi chuyển miền, đối chiếu E1\\
+    E4 & Như E1 & Ba detector COCO, mỗi mô hình ghép ByteTrack và DeepSORT & Chọn tổ hợp phát hiện -- theo vết\\
+    E5 & 244 ảnh biển số Việt Nam & PaddleOCR, fast-plate-ocr, EasyOCR, Tesseract & Chọn công cụ đọc biển số, đo tác dụng của luật\\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+E1 và E3 dùng cùng dữ liệu, quy ước lớp và cấu hình ByteTrack trong Bảng~\ref{tab:bytetrack}, chỉ thay trọng số detector. E2 chọn checkpoint trên DET val, chọn ngưỡng trên MOT val và đánh giá trên MOT test-dev; kết quả của E2 không được so sánh trực tiếp với các kịch bản khác do khác dữ liệu và tập lớp. E4 dùng ngưỡng mặc định của ứng dụng, thấp hơn E1, nên hai bộ kết quả cũng không được so sánh trực tiếp.
+
+\begin{table}[H]
+  \centering\small
+  \caption{Cấu hình ByteTrack trong các kịch bản}
+  \label{tab:bytetrack}
+  \begin{tabular}{@{}llccl@{}}
+    \toprule
+    Tham số & Ký hiệu & E1, E3 & E4 & Vai trò\\
+    \midrule
+    Ngưỡng tin cậy cao & $\tau_{\text{high}}$ & 0,5 & 0,35 & Chọn phát hiện cho tầng ghép thứ nhất\\
+    Ngưỡng tin cậy thấp & $\tau_{\text{low}}$ & 0,1 & 0,1 & Giữ phát hiện cho tầng ghép thứ hai\\
+    Ngưỡng tạo quỹ đạo & $\tau_{\text{new}}$ & 0,6 & 0,45 & Hạn chế tạo quỹ đạo giả\\
+    Ngưỡng chi phí ghép & $\theta$ & 0,8 & 0,8 & Giới hạn chi phí ghép tầng đầu\\
+    Bộ đệm mất dấu & & 30 & 30 & Thời gian giữ quỹ đạo mất dấu\\
+    \bottomrule
+  \end{tabular}
+  \nguon{E2 xuất phát từ cấu hình của E1 và chọn lại ngưỡng cao trên MOT val. Các ngưỡng chưa được tối ưu riêng cho camera giao thông.}
+\end{table}
+
+\subsection{Chỉ số đánh giá}
+\label{sec:chi-so}
+
+Chất lượng phát hiện được tính bằng pycocotools theo quy ước COCO \cite{lin2014coco}. mAP50-95 là AP trung bình qua mười ngưỡng IoU từ 0,50 đến 0,95 và các lớp được đánh giá; mAP50 chỉ dùng IoU 0,50.
+
+Với theo vết, chỉ số chính là HOTA \cite{luiten2021hota}. Tại mỗi ngưỡng định vị $\alpha$, HOTA là trung bình hình học của độ chính xác phát hiện và độ chính xác liên kết:
+\begin{gather}
+  \mathrm{HOTA}_\alpha=\sqrt{\mathrm{DetA}_\alpha\cdot\mathrm{AssA}_\alpha},\qquad
+  \mathrm{DetA}_\alpha=\frac{|\mathrm{TP}|}{|\mathrm{TP}|+|\mathrm{FN}|+|\mathrm{FP}|},\label{eq:hota}\\
+  \mathrm{AssA}_\alpha=\frac{1}{|\mathrm{TP}|}\sum_{c\in \mathrm{TP}}\frac{|\mathrm{TPA}(c)|}{|\mathrm{TPA}(c)|+|\mathrm{FNA}(c)|+|\mathrm{FPA}(c)|},\label{eq:assa}
+\end{gather}
+và HOTA là trung bình của $\mathrm{HOTA}_\alpha$ trên 19 ngưỡng $\alpha$ từ 0,05 đến 0,95. Hai chỉ số bổ sung là MOTA \cite{bernardin2008clear} và IDF1 \cite{ristani2016idf1}:
+\begin{equation}
+  \mathrm{MOTA}=1-\frac{\sum_t(\mathrm{FN}_t+\mathrm{FP}_t+\mathrm{IDSW}_t)}{\sum_t \mathrm{GT}_t},\qquad
+  \mathrm{IDF1}=\frac{2\,\mathrm{IDTP}}{2\,\mathrm{IDTP}+\mathrm{IDFP}+\mathrm{IDFN}}.\label{eq:mota-idf1}
+\end{equation}
+
+MOTA có thể âm khi tổng lỗi vượt số hộp chuẩn, còn IDF1 phản ánh khả năng giữ định danh trên toàn chuỗi. IDSW là số lần đổi định danh; MT và ML là tỉ lệ quỹ đạo chuẩn được theo vết trong hơn 80\% và dưới 20\% thời gian tồn tại. Các chỉ số được tính bằng TrackEval \cite{luiten2020trackeval} theo từng lớp, rồi tổng hợp theo hai cách. \textit{Trung bình lớp} coi năm lớp quan trọng như nhau, nên cho thấy cả chất lượng ở lớp hiếm. \textit{Gộp} tính theo số hộp, nên phản ánh chất lượng chung khi sử dụng. E1--E3 dùng trung bình lớp, E4 dùng điểm gộp. Trên VisDrone, hộp có hơn 50\% diện tích nằm trong vùng ignored bị loại trước khi đánh giá.
+
+Với biển số, \textit{tỉ lệ đúng cả biển} chỉ tính một biển là đúng khi khớp mọi ký tự, sau khi bỏ dấu gạch, dấu chấm và khoảng trắng. \textit{Tỉ lệ lỗi ký tự} (CER) là số ký tự phải sửa, thêm hoặc bớt chia cho tổng số ký tự chuẩn.
+
+\section{Thực nghiệm}
+\label{sec:thuc-nghiem}
+
+\subsection{Kết quả phát hiện trên dữ liệu camera giao thông (E1)}
+
+Trước khi khảo sát tác động của tinh chỉnh, nhóm đánh giá ba detector COCO trực tiếp trên 200 đoạn video đã rà soát. Theo Bảng~\ref{tab:det}, RF-DETR-M đạt mAP50-95 39,92\%, cao hơn Faster R-CNN 2,58 điểm và YOLO11m 7,95 điểm. YOLO11m kém chính xác hơn nhưng nhanh hơn đáng kể. Hình~\ref{fig:det} đối chiếu đầu ra của ba detector với nhãn chuẩn trên cùng một khung hình.
+
+\begin{table}[H]
+  \centering\small
+  \caption{Kết quả phát hiện với trọng số COCO trên camera giao thông (\%)}
+  \label{tab:det}
+  \begin{tabular}{@{}lccc@{}}
+    \toprule
+    Detector & mAP50 & mAP50-95 & FPS detector\\
+    \midrule
+    YOLO11m & 45,96 & 31,97 & \textbf{34,45}\\
+    Faster R-CNN & 56,78 & 37,34 & 5,24\\
+    RF-DETR-M & \textbf{57,59} & \textbf{39,92} & 15,71\\
+    \bottomrule
+  \end{tabular}
+  \nguon{Năm lớp phương tiện, 200 đoạn video; FPS đo riêng detector trên RTX 3060.}
+\end{table}
+
+\begin{figure}[H]
+  \centering
+  \Hinh{figures/chuong_2/so_sanh_phat_hien.jpg}{0.76\linewidth}
+  \caption{Nhãn chuẩn (trên, trái) và đầu ra của ba detector COCO trên cùng khung hình camera giao thông.}
+  \label{fig:det}
+\end{figure}
+
+\subsection{Kết quả theo vết trên dữ liệu camera giao thông (E1)}
+
+Bảng~\ref{tab:track} tổng hợp kết quả với ByteTrack. Tính trung bình lớp, RF-DETR-M dẫn đầu về HOTA (49,89\%) và IDF1 (54,76\%); YOLO11m thấp hơn 5,09 điểm HOTA nhưng ít đổi ID hơn. Faster R-CNN có AssA 69,48\% nhưng DetA chỉ 30,01\%, cho thấy chất lượng liên kết không bù đắp được sai số phát hiện. Bảng~\ref{tab:loi} cho thấy Faster R-CNN có số phát hiện sai gần gấp ba YOLO11m.
+
+\begin{table}[H]
+  \centering\small
+  \caption{Kết quả theo vết của ba detector COCO kết hợp ByteTrack (\%)}
+  \label{tab:track}
+  \begin{tabular}{@{}lccccccc@{}}
+    \toprule
+    Detector & HOTA & DetA & AssA & IDF1 & MOTA & MT & ML\\
+    \midrule
+    YOLO11m & 44,80 & 32,44 & 67,75 & 48,29 & \textbf{$-$43,52} & 32,85 & 37,07\\
+    Faster R-CNN & 42,58 & 30,01 & 69,48 & 44,44 & $-$243,87 & \textbf{49,55} & \textbf{20,12}\\
+    RF-DETR-M & \textbf{49,89} & \textbf{37,33} & \textbf{71,87} & \textbf{54,76} & $-$53,39 & 43,96 & 24,92\\
+    \bottomrule
+  \end{tabular}
+  \nguon{Trung bình năm lớp.}
+\end{table}
+
+\begin{table}[H]
+  \centering\small
+  \caption{Số lỗi, MOTA gộp và tốc độ xử lý riêng của ByteTrack}
+  \label{tab:loi}
+  \begin{tabular}{@{}lcccccc@{}}
+    \toprule
+    Detector & FP & FN & IDSW & Frag & MOTA gộp (\%) & FPS tracker\\
+    \midrule
+    YOLO11m & 29.589 & 39.395 & 572 & 1.571 & 54,78 & 542,20\\
+    Faster R-CNN & 83.407 & 25.197 & 1.409 & 2.461 & 28,48 & 389,73\\
+    RF-DETR-M & 44.604 & 32.102 & 711 & 1.761 & 49,67 & 481,15\\
+    \bottomrule
+  \end{tabular}
+  \nguon{Nhãn chuẩn sau lọc gồm 153.816 hộp; FPS tracker không gồm detector.}
+\end{table}
+
+MOTA trung bình lớp âm không có nghĩa là phần lớn xe bị theo vết sai. Nguyên nhân chính là lớp truck chỉ có 1.147 hộp chuẩn, trong khi số phát hiện sai của lớp này là 5.186, 13.835 và 5.817 với YOLO11m, Faster R-CNN và RF-DETR-M: bản rà soát đã chuyển phần lớn hộp truck sang lớp khác (Bảng~\ref{tab:du-lieu-camera}), còn mô hình COCO vẫn phân loại các xe này là truck. Khi gộp mọi hộp, MOTA đạt 28,48--54,78\%; riêng lớp car đạt 69,70--77,79\%.
+
+\begin{table}[H]
+  \centering\small
+  \caption{HOTA và IDF1 theo từng lớp phương tiện trên camera giao thông (\%)}
+  \label{tab:lop}
+  \begin{tabular}{@{}lccccccc@{}}
+    \toprule
+    & & \multicolumn{2}{c}{YOLO11m} & \multicolumn{2}{c}{Faster R-CNN} & \multicolumn{2}{c}{RF-DETR-M}\\
+    \cmidrule(lr){3-4}\cmidrule(lr){5-6}\cmidrule(l){7-8}
+    Lớp & Số hộp & HOTA & IDF1 & HOTA & IDF1 & HOTA & IDF1\\
+    \midrule
+    bicycle & 1.193 & 24,82 & 28,28 & 26,59 & 24,27 & \textbf{35,33} & \textbf{42,29}\\
+    car & 72.788 & \textbf{76,69} & \textbf{86,23} & 73,20 & 82,78 & 73,18 & 82,43\\
+    motorcycle & 75.682 & 54,19 & 65,95 & 49,64 & 59,04 & \textbf{55,76} & \textbf{67,04}\\
+    bus & 3.006 & 35,99 & 35,31 & 42,01 & 43,93 & \textbf{52,64} & \textbf{57,14}\\
+    truck & 1.147 & 32,31 & \textbf{25,70} & 21,47 & 12,20 & \textbf{32,52} & 24,90\\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+Theo Bảng~\ref{tab:lop}, ô tô được theo vết tốt nhất, còn xe máy chiếm gần một nửa số hộp nhưng chỉ đạt HOTA 49,64--55,76\%, phù hợp với khó khăn do kích thước nhỏ, mật độ cao và che khuất. Khoảng cách giữa RF-DETR-M và YOLO11m chủ yếu đến từ bus và bicycle, hai lớp chỉ chiếm 2,7\% số hộp. Nếu lấy trung bình HOTA theo số hộp, YOLO11m đạt 64,09\%, cao hơn RF-DETR-M (63,61\%) và Faster R-CNN (60,25\%). Hình~\ref{fig:track} minh họa kết quả theo vết.
+
+\begin{figure}[H]
+  \centering
+  \begin{subfigure}[t]{0.48\linewidth}\centering
+    \Hinh{figures/chuong_2/theo_vet_a.jpg}{\linewidth}
+    \caption{Theo vết nhiều phương tiện.}
+  \end{subfigure}\hfill
+  \begin{subfigure}[t]{0.48\linewidth}\centering
+    \Hinh{figures/chuong_2/theo_vet_b.jpg}{\linewidth}
+    \caption{Theo vết xe máy và ô tô.}
+  \end{subfigure}
+  \caption{Kết quả theo vết và định danh trên dữ liệu camera giao thông.}
+  \label{fig:track}
+\end{figure}
+
+\subsection{Thí nghiệm bổ trợ trên VisDrone (E2)}
+
+Nhóm tinh chỉnh ba detector trên VisDrone2019-DET để khảo sát khả năng thích nghi với dữ liệu công khai có góc nhìn từ trên cao; bộ camera giao thông không được dùng khi huấn luyện. Trên DET test-dev với sáu lớp chung, mAP50-95 của YOLO11m tăng từ 8,43 lên 26,13 và Faster R-CNN tăng từ 10,98 lên 27,60 sau tinh chỉnh. RF-DETR-M không được đưa vào phép so sánh này. Bảng~\ref{tab:visdrone} trình bày kết quả của các checkpoint dùng cho theo vết trên MOT test-dev. Ngưỡng cao $\tau$ được chọn trên MOT val theo HOTA từ lưới 0,3--0,8, với $\tau_{\text{new}}=\max(\tau,\min(\tau+0{,}1,\,0{,}95))$.
+
+\begin{table}[H]
+  \centering\small
+  \caption{Kết quả của ba detector tinh chỉnh và ByteTrack trên VisDrone MOT test-dev}
+  \label{tab:visdrone}
+  \begin{tabular}{@{}lccccc@{}}
+    \toprule
+    Detector & mAP50-95 & $\tau$ & HOTA & IDF1 & MOTA\\
+    \midrule
+    YOLO11m & \textbf{23,17} & 0,6 & \textbf{47,09} & \textbf{58,38} & \textbf{46,12}\\
+    Faster R-CNN & 22,45 & 0,8 & 46,64 & 57,44 & 35,63\\
+    RF-DETR-M & 22,96 & 0,6 & 45,97 & 56,59 & 45,21\\
+    \bottomrule
+  \end{tabular}
+  \nguon{Tính theo phần trăm; mAP trên 10 lớp, theo vết trên 5 lớp của VisDrone.}
+\end{table}
+
+\subsection{Ảnh hưởng của tinh chỉnh VisDrone trên camera giao thông (E3)}
+\label{sec:camera-duong-pho}
+
+Ứng dụng ở Chương~\ref{chap:ung-dung} chủ yếu chạy trên camera đặt thấp, khác với góc nhìn của VisDrone. Để kiểm tra mức chuyển giao, sáu cấu hình được chạy trên cùng 200 đoạn video ở mục~\ref{sec:du-lieu-camera}. Lớp VisDrone được quy đổi: car và van thành car, motor thành motorcycle; bicycle, bus và truck giữ nguyên; pedestrian, people và hai lớp xe ba bánh bị loại.
+
+Bảng~\ref{tab:camera-duong-pho} và Hình~\ref{fig:camera-duong-pho} cho thấy trọng số tinh chỉnh kém hơn bản COCO gốc ở cả ba detector, ngược với kết quả trên VisDrone. YOLO11m giảm mạnh nhất, với HOTA từ 44,80 xuống 10,89 và 87,20\% quỹ đạo gần như không được theo vết; RF-DETR-M giảm ít nhất nhưng vẫn giảm 10,65 điểm mAP50. Hình~\ref{fig:doi-chieu} cho thấy sự khác biệt trên cùng một cảnh. Vì vậy ứng dụng dùng trọng số COCO cho camera giao thông và chỉ dùng trọng số tinh chỉnh cho video quay từ UAV. Cần lưu ý rằng nhãn chuẩn được rà soát từ đầu ra của YOLO26n (mục~\ref{sec:du-lieu-camera}) nên có thể phần nào nghiêng về các mô hình COCO.
+
+\begin{table}[H]
+  \centering\small
+  \caption{Trọng số COCO gốc và trọng số tinh chỉnh VisDrone trên camera giao thông (\%)}
+  \label{tab:camera-duong-pho}
+  \setlength{\tabcolsep}{4.5pt}
+  \begin{tabular}{@{}llcccccccc@{}}
+    \toprule
+    Detector & Trọng số & mAP50 & mAP50-95 & HOTA & IDF1 & DetA & AssA & ML & FPS\\
+    \midrule
+    \multirow{2}{*}{YOLO11m} & COCO gốc & 45,96 & 31,97 & 44,80 & 48,29 & 32,44 & 67,75 & 37,07 & 34,5\\
+    & Tinh chỉnh & 12,99 & 7,17 & 10,89 & 10,94 & 6,47 & 32,29 & 87,20 & 36,9\\
+    \midrule
+    \multirow{2}{*}{Faster R-CNN} & COCO gốc & 56,78 & 37,34 & 42,58 & 44,44 & 30,01 & 69,48 & 20,12 & 5,2\\
+    & Tinh chỉnh & 23,76 & 12,54 & 25,22 & 27,28 & 16,13 & 47,31 & 56,96 & 6,1\\
+    \midrule
+    \multirow{2}{*}{RF-DETR-M} & COCO gốc & \textbf{57,59} & \textbf{39,92} & \textbf{49,89} & \textbf{54,76} & \textbf{37,33} & \textbf{71,87} & 24,92 & 15,7\\
+    & Tinh chỉnh & 46,94 & 31,26 & 42,31 & 45,72 & 29,41 & 67,82 & 44,85 & 14,0\\
+    \bottomrule
+  \end{tabular}
+  \nguon{Trung bình năm lớp; FPS đo riêng detector trên RTX 3060.}
+\end{table}
+
+\begin{figure}[H]
+  \centering
+  \Hinh{figures/chuong_2/coco_va_visdrone.pdf}{0.82\linewidth}
+  \caption{mAP50 và HOTA trên 200 đoạn video camera giao thông với hai loại trọng số.}
+  \label{fig:camera-duong-pho}
+\end{figure}
+
+\begin{figure}[H]
+  \centering
+  \Hinh{figures/chuong_2/coco_va_tinh_chinh.jpg}{0.94\linewidth}
+  \caption{Nhãn chuẩn (trái), trọng số COCO gốc (giữa) và trọng số tinh chỉnh VisDrone (phải) của Faster R-CNN trên cùng cảnh camera giao thông.}
+  \label{fig:doi-chieu}
+\end{figure}
+
+\subsection{So sánh ByteTrack và DeepSORT trên camera giao thông (E4)}
+\label{sec:e4}
+
+Để chọn tổ hợp cho ứng dụng, nhóm ghép ba detector COCO với ByteTrack và DeepSORT trên đủ 16.000 khung hình. Hai thuật toán nhận cùng đầu ra của detector; DeepSORT dùng thêm mạng OSNet x0.25 tiền huấn luyện trên người đi bộ để trích đặc trưng ngoại hình. Các mô hình chạy bằng ONNX Runtime với ngưỡng mặc định của ứng dụng.
+
+\begin{table}[H]
+  \centering\small
+  \caption{Sáu tổ hợp phát hiện -- theo vết trên 200 đoạn video camera giao thông}
+  \label{tab:sau-to-hop}
+  \setlength{\tabcolsep}{5pt}
+  \begin{tabular}{@{}llccccccc@{}}
+    \toprule
+    & & \multicolumn{3}{c}{Điểm gộp (\%)} & HOTA & & &\\
+    \cmidrule(lr){3-5}
+    Detector & Tracker & HOTA & IDF1 & MOTA & trung bình lớp & IDSW & FPS & p95 (ms)\\
+    \midrule
+    \multirow{2}{*}{YOLO11m} & ByteTrack & \textbf{63,22} & \textbf{71,95} & 48,18 & 45,41 & 1.099 & \textbf{70,85} & \textbf{15,07}\\
+    & DeepSORT & 61,69 & 71,31 & \textbf{48,78} & 43,53 & 1.294 & 34,48 & 35,05\\
+    \midrule
+    \multirow{2}{*}{RF-DETR-M} & ByteTrack & 60,69 & 68,80 & 34,74 & \textbf{47,95} & \textbf{916} & 58,69 & 18,30\\
+    & DeepSORT & 59,68 & 68,32 & 36,50 & 45,06 & 1.151 & 30,30 & 37,98\\
+    \midrule
+    \multirow{2}{*}{Faster R-CNN} & ByteTrack & 56,04 & 62,58 & 14,08 & 40,04 & 1.683 & 3,92 & 262,84\\
+    & DeepSORT & 56,53 & 64,30 & 25,63 & 40,12 & 1.698 & 3,63 & 284,87\\
+    \bottomrule
+  \end{tabular}
+  \nguon{FPS và độ trễ p95 gồm phát hiện và theo vết (kể cả OSNet) trên NVIDIA L4, chưa gồm đọc ảnh.}
+\end{table}
+
+Theo Bảng~\ref{tab:sau-to-hop}, YOLO11m kết hợp ByteTrack có HOTA và IDF1 gộp cao nhất, đồng thời nhanh nhất với 70,85 FPS. ByteTrack cho HOTA cao hơn DeepSORT ở YOLO11m và RF-DETR-M, thấp hơn 0,49 điểm ở Faster R-CNN, và nhanh hơn khoảng hai lần với hai detector nhẹ do không phải chạy mạng ngoại hình. OSNet được huấn luyện trên người đi bộ nên kết quả này chưa phản ánh hết khả năng của DeepSORT với xe. Nếu tính trung bình lớp, RF-DETR-M với ByteTrack vẫn dẫn đầu, tương tự E1. Bảng~\ref{tab:e4-lop} cho thấy lợi thế này đến từ xe buýt và xe đạp, còn YOLO11m tốt hơn ở ô tô và xe tải.
+
+\begin{table}[H]
+  \centering\small
+  \caption{HOTA theo từng lớp của sáu tổ hợp trong E4 (\%)}
+  \label{tab:e4-lop}
+  \begin{tabular}{@{}llccccc@{}}
+    \toprule
+    Detector & Tracker & bicycle & car & motorcycle & bus & truck\\
+    \midrule
+    \multirow{2}{*}{YOLO11m} & ByteTrack & 30,36 & \textbf{75,93} & \textbf{53,65} & 37,21 & \textbf{29,88}\\
+    & DeepSORT & 27,40 & 74,06 & 52,12 & 34,78 & 29,30\\
+    \midrule
+    \multirow{2}{*}{RF-DETR-M} & ByteTrack & \textbf{36,33} & 71,26 & 53,45 & \textbf{53,87} & 24,82\\
+    & DeepSORT & 32,22 & 69,72 & 52,98 & 46,44 & 23,95\\
+    \midrule
+    \multirow{2}{*}{Faster R-CNN} & ByteTrack & 21,21 & 71,64 & 47,88 & 41,56 & 17,90\\
+    & DeepSORT & 22,34 & 71,23 & 47,95 & 39,36 & 19,74\\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\subsection{Kết quả đọc biển số (E5)}
+\label{sec:e5}
+
+Trên 81 ảnh kiểm thử, mô hình tìm biển số đạt precision 98,7\%, recall 93,1\%, mAP50 98,4\% và mAP50-95 75,2\%. Bước đọc biển số được đánh giá trên 244 ảnh ở mục~\ref{sec:du-lieu-bien-so}. Ngoài luồng PaddleOCR (mục~\ref{sec:pp-bien-so}), nhóm đánh giá fast-plate-ocr \cite{fastplateocr2026}, mô hình nhẹ dành riêng cho biển số, cùng hai công cụ đọc chữ tổng quát là EasyOCR \cite{easyocr2024} và Tesseract \cite{smith2007tesseract}. Các mô hình đọc đều không được huấn luyện lại và dùng chung bộ luật biển số Việt Nam; EasyOCR và Tesseract được báo cáo theo thiết lập tốt nhất đã thử.
+
+\begin{table}[H]
+  \centering\small
+  \caption{So sánh các công cụ đọc biển số trên 244 ảnh, có áp dụng luật}
+  \label{tab:ocr}
+  \setlength{\tabcolsep}{4.5pt}
+  \begin{tabular}{@{}lcccccc@{}}
+    \toprule
+    Phương pháp & Đúng cả biển & 1 dòng (80) & 2 dòng (164) & CER (\%) & Cỡ (MB) & ms/ảnh\\
+    \midrule
+    Tesseract 5.5 & 29 (12\%) & 19 & 10 & 55,4 & 15 & 13\\
+    EasyOCR 1.7 & 49 (20\%) & 26 & 23 & 32,0 & 98 & 402\\
+    PaddleOCR & 178 (73\%) & 73 & 105 & 8,1 & 12,3 & 43\\
+    fast-plate-ocr XS & 198 (81\%) & 73 & 125 & 3,8 & \textbf{3,2} & \textbf{3}\\
+    fast-plate-ocr S & \textbf{205 (84\%)} & \textbf{76} & \textbf{129} & \textbf{3,4} & 5,0 & 25\\
+    \bottomrule
+  \end{tabular}
+  \nguon{Cỡ là dung lượng mô hình; ms/ảnh là trung vị trên CPU với hai luồng, chỉ để so sánh tương đối.}
+\end{table}
+
+Theo Bảng~\ref{tab:ocr}, fast-plate-ocr bản S đọc đúng 205/244 biển (84\%) và hơn PaddleOCR chủ yếu ở biển hai dòng, vì mô hình đọc cả biển trong một lần nên không phụ thuộc bước tách dòng. EasyOCR và Tesseract không phù hợp với ảnh biển số nhỏ và mờ. Hình~\ref{fig:ocr} minh họa một số trường hợp; với ảnh lóa sáng ở hàng cuối, không công cụ nào đọc đúng.
+
+\begin{figure}[H]
+  \centering\small\setstretch{1}
+  \begin{tabular}{@{}cccccc@{}}
+    \toprule
+    Ảnh & Nhãn đúng & Tesseract & EasyOCR & PaddleOCR & fast-plate-ocr S\\
+    \midrule\noalign{\vskip 0.3cm}
+    \raisebox{-0.5\height}{\includegraphics[width=2.3cm]{figures/chuong_2/bien_202.jpg}} & 29E770$\ast\ast$ & \textbf{29E770$\ast\ast$} & \textbf{29E770$\ast\ast$} & \textbf{29E770$\ast\ast$} & \textbf{29E770$\ast\ast$}\\[0.46cm]
+    \raisebox{-0.5\height}{\includegraphics[height=0.9cm]{figures/chuong_2/bien_6.jpg}} & 29K138$\ast\ast$ & -- & 29841224$\ast\ast$ & \textbf{29K138$\ast\ast$} & \textbf{29K138$\ast\ast$}\\[0.46cm]
+    \raisebox{-0.5\height}{\includegraphics[height=0.9cm]{figures/chuong_2/bien_70.jpg}} & 19AA904$\ast\ast$ & -- & -- & 904$\ast\ast$ & \textbf{19AA904$\ast\ast$}\\[0.46cm]
+    \raisebox{-0.5\height}{\includegraphics[height=0.9cm]{figures/chuong_2/bien_141.jpg}} & 35A648$\ast\ast$ & 10$\ast\ast$ & 6481$\ast\ast$ & 648$\ast\ast$ & \textbf{35A648$\ast\ast$}\\[0.46cm]
+    \raisebox{-0.5\height}{\includegraphics[height=0.9cm]{figures/chuong_2/bien_37.jpg}} & 29G1571$\ast\ast$ & -- & 79$\ast\ast$ & -- & 79G1571$\ast\ast$\\[0.46cm]
+    \bottomrule
+  \end{tabular}
+  \caption{Một số kết quả đọc sau khi áp dụng luật; chữ đậm là đọc đúng cả biển, dấu ``--'' là không đọc được. Hai ký tự cuối được che ở cả ảnh và chuỗi.}
+  \label{fig:ocr}
+\end{figure}
+
+\paragraph{Tác dụng của luật biển số.} Bảng~\ref{tab:luat} so sánh từng công cụ khi không dùng và có dùng luật. Luật làm tăng số biển đọc đúng ở cả năm công cụ và không làm sai kết quả nào vốn đúng. PaddleOCR tăng nhiều nhất (49 biển) do mô hình đọc chữ tổng quát thường nhầm chữ với số; fast-plate-ocr chỉ tăng 3--6 biển vì đã được huấn luyện trên biển số.
+
+\begin{table}[H]
+  \centering\small
+  \caption{Kết quả khi không dùng và có dùng luật biển số Việt Nam}
+  \label{tab:luat}
+  \setlength{\tabcolsep}{4pt}
+  \begin{tabular}{@{}lccccccccc@{}}
+    \toprule
+    & \multicolumn{2}{c}{Đúng cả biển} & & \multicolumn{2}{c}{1 dòng (80)} & \multicolumn{2}{c}{2 dòng (164)} & \multicolumn{2}{c}{CER (\%)}\\
+    \cmidrule(lr){2-3}\cmidrule(lr){5-6}\cmidrule(lr){7-8}\cmidrule(l){9-10}
+    Phương pháp & Không & Có & Tăng & Không & Có & Không & Có & Không & Có\\
+    \midrule
+    Tesseract 5.5 & 20 (8\%) & 29 (12\%) & +9 & 14 & 19 & 6 & 10 & 56,5 & 55,4\\
+    EasyOCR 1.7 & 31 (13\%) & 49 (20\%) & +18 & 15 & 26 & 16 & 23 & 34,3 & 32,0\\
+    PaddleOCR & 129 (53\%) & 178 (73\%) & \textbf{+49} & 54 & 73 & 75 & 105 & 11,3 & 8,1\\
+    fast-plate-ocr XS & 192 (79\%) & 198 (81\%) & +6 & 70 & 73 & 122 & 125 & 4,1 & 3,8\\
+    fast-plate-ocr S & 202 (83\%) & 205 (84\%) & +3 & 74 & 76 & 128 & 129 & 3,5 & 3,4\\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\paragraph{Đóng góp của từng bước xử lý.} Bảng~\ref{tab:thanh-phan} lần lượt tắt từng bước của luồng PaddleOCR. Luật có tác dụng lớn nhất; khi tắt, số biển đúng giảm từ 178 xuống 129. Tiếp theo là phóng to ảnh (giảm 18 biển) và xoay thẳng dòng chữ (giảm 10 biển), còn bước đọc lại với tương phản cao chỉ đóng góp một biển. Trong bộ luật, phép sửa số thành chữ có tác dụng lớn hơn.
+
+\begin{table}[H]
+  \centering\small
+  \caption{Số biển đọc đúng khi tắt từng bước của luồng PaddleOCR}
+  \label{tab:thanh-phan}
+  \begin{tabular}{@{}lccccc@{}}
+    \toprule
+    & \multicolumn{2}{c}{Đúng cả biển (244)} & \multicolumn{2}{c}{Biển nghiêng từ 5° (39)} & CER (\%)\\
+    \cmidrule(lr){2-3}\cmidrule(lr){4-5}
+    Cấu hình & Không luật & Có luật & Không luật & Có luật & Có luật\\
+    \midrule
+    Đầy đủ các bước & \textbf{129} & \textbf{178} & \textbf{15} & \textbf{21} & \textbf{8,1}\\
+    Bỏ phóng to ảnh & 114 & 160 & 11 & 18 & 17,1\\
+    Bỏ xoay thẳng dòng chữ & 121 & 168 & 12 & 16 & 9,7\\
+    Bỏ lần đọc lại với tương phản cao & 129 & 177 & 15 & 21 & 8,9\\
+    Luật không sửa số thành chữ (8$\to$B) & -- & 150 & -- & 17 & 9,6\\
+    Luật không sửa chữ thành số (O$\to$0) & -- & 164 & -- & 19 & 9,5\\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\section{Phân tích và thảo luận}
+\label{sec:phan-tich}
+
+\subsection{Chất lượng phát hiện và liên kết trên camera giao thông}
+
+Trong E1, ba cấu hình COCO có AssA từ 67,75 đến 71,87\% nhưng DetA chỉ từ 30,01 đến 37,33\%. Như vậy, liên kết các quan sát đúng tương đối tốt, còn bỏ sót, phát hiện sai và nhầm lớp ảnh hưởng lớn hơn đến kết quả chung. Kết quả E4 củng cố nhận định này: đổi thuật toán theo vết chỉ làm HOTA gộp thay đổi 0,49--1,53 điểm, trong khi đổi detector tạo chênh lệch tới 7,18 điểm. Hình~\ref{fig:loi} minh họa hai dạng lỗi thường gặp. Vì vậy, dữ liệu và detector cần được ưu tiên cải thiện, đặc biệt ở các lớp ít mẫu và nhóm ô tô, xe bán tải, xe tải.
+
+\begin{figure}[H]
+  \centering
+  \begin{subfigure}[t]{0.3\linewidth}\centering
+    \Hinh{figures/chuong_2/loi_a.jpg}{\linewidth}
+    \caption{Bỏ sót xe máy.}
+  \end{subfigure}\hspace{0.05\linewidth}
+  \begin{subfigure}[t]{0.417\linewidth}\centering
+    \Hinh{figures/chuong_2/loi_b.jpg}{\linewidth}
+    \caption{Xe bán tải bị báo thêm là truck.}
+  \end{subfigure}
+  \caption{Một số lỗi thường gặp trên dữ liệu camera giao thông.}
+  \label{fig:loi}
+\end{figure}
+
+\subsection{Sự khác biệt giữa miền UAV và camera giao thông}
+
+Sau tinh chỉnh trên VisDrone, mAP50-95 trên camera giao thông giảm 24,80 điểm với YOLO11m, 24,80 điểm với Faster R-CNN và 8,66 điểm với RF-DETR-M; HOTA giảm tương ứng 33,91; 17,36 và 7,58 điểm. Các yếu tố có thể giải thích gồm khác biệt về góc nhìn, kích thước, phối cảnh và mức che khuất, cùng việc ánh xạ lớp giữa COCO và VisDrone không hoàn toàn tương đương. Kết quả này chỉ đúng với các checkpoint đã khảo sát, không khẳng định mọi hình thức tinh chỉnh đều làm giảm chất lượng. Hướng phù hợp hơn là thu thập dữ liệu từ chính góc nhìn camera triển khai và giữ riêng một số camera để đánh giá.
+
+\subsection{Khả năng đọc biển số}
+
+PaddleOCR kèm luật đọc đúng 105/164 biển hai dòng (64\%), thấp hơn rõ rệt so với 73/80 biển một dòng (91\%). Trong 66 biển đọc sai, 45 biển đủ số ký tự nhưng nhận dạng nhầm, trong đó 36 biển chỉ sai một ký tự; 13 biển thừa hoặc thiếu ký tự và 8 biển không cho kết quả. Hơn một nửa số ký tự sai (34/59) là chữ số bị nhận thành chữ số khác, nằm ngoài khả năng sửa của luật. Ngoài ra, 48 kết quả sai vẫn đúng dạng biển nên không bị đánh dấu.
+
+Do đó, hướng cải thiện chính là mô hình nhận dạng và việc tổng hợp kết quả từ nhiều khung hình của cùng một xe. fast-plate-ocr S đọc đúng 33 biển mà PaddleOCR đọc sai, trong khi trường hợp ngược lại chỉ có 6 biển. Với dung lượng nhỏ hơn, mô hình này là phương án thay thế tiềm năng, cần được đánh giá thêm trên video.
+
+\subsection{Đánh đổi tốc độ, độ chính xác và lựa chọn cấu hình}
+
+\begin{figure}[H]
+  \centering
+  \Hinh{figures/chuong_2/toc_do_va_hota.pdf}{0.50\linewidth}
+  \caption{Tốc độ và HOTA gộp của sáu tổ hợp trong E4.}
+  \label{fig:tradeoff}
+\end{figure}
+
+Hình~\ref{fig:tradeoff} cho thấy YOLO11m với ByteTrack đạt tốc độ và HOTA gộp cao nhất, do đó là cấu hình tham khảo cho máy có GPU. Khi cần chú trọng lớp hiếm như xe buýt, RF-DETR-M phù hợp hơn. Ứng dụng hướng tới máy tính phổ thông nên mặc định dùng YOLO11n, bản nhỏ hơn cùng họ; bản này chưa được đo trên 200 đoạn video.
+
+\subsection{Hạn chế}
+\label{sec:han-che}
+
+Bộ dữ liệu mới có 200 đoạn đã rà soát, phân bố lớp mất cân bằng, và chưa định lượng mức đa dạng về camera, ánh sáng, thời tiết. Nhãn được rà soát từ đầu ra của YOLO26n nên có thể nghiêng về các mô hình COCO. Trên camera giao thông, báo cáo chỉ so sánh ByteTrack và DeepSORT, chưa tối ưu các ngưỡng và chưa tinh chỉnh mạng ngoại hình trên ảnh xe. Với biển số, bước tìm biển mới được đánh giá trên 81 ảnh cùng nguồn huấn luyện, cả hai bước chưa được đánh giá trên video; bộ luật được hoàn thiện trên chính 244 ảnh này nên kết quả có thể cao hơn thực tế. Tốc độ xe và sự kiện giao thông chưa có dữ liệu chuẩn.
