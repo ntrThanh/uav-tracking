@@ -77,7 +77,7 @@ python -m tracking_app.build_native
 python installer/build.py
 ```
 
-The result is `dist/GiamSatGiaoThong-Linux.tar.gz` or `dist/GiamSatGiaoThong-Windows.zip`. A package only runs on the system it was built on; a Linux package needs a distribution at least as new as the build machine. The `Package desktop app` workflow in GitHub Actions builds and tests both. The packaged app stores results, settings and `app.log` in `%LOCALAPPDATA%\GiamSatGiaoThong` on Windows and `~/.local/share/GiamSatGiaoThong` on Linux. To check a built package, run `GiamSatGiaoThong --self-test VIDEO REPORT.txt`.
+The result is `dist/GiamSatGiaoThong-Linux.tar.gz` or `dist/GiamSatGiaoThong-Windows.zip`. A package only runs on the system it was built on; a Linux package needs a distribution at least as new as the build machine. The `Package desktop app` workflow in GitHub Actions builds and tests both. Pushing a tag such as `app-v1.0.0` also publishes both packages as a GitHub release, with the text of `installer/RELEASE_NOTES.md`. The packaged app stores results, settings and `app.log` in `%LOCALAPPDATA%\GiamSatGiaoThong` on Windows and `~/.local/share/GiamSatGiaoThong` on Linux. To check a built package, run `GiamSatGiaoThong --self-test VIDEO REPORT.txt`.
 
 ## Modules and replacement points
 
