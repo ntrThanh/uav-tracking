@@ -20,7 +20,7 @@ from tracking_app.pipeline import InferencePipeline
     ("30LD1234", ("30LD1234", True)),
     ("5I8I2345", ("51B12345", True)),     # I->1 in the province code, 8->B in the series.
     ("51A1234S", ("51A12345", True)),     # S->5 in the serial digits.
-    ("O1A12345", ("01A12345", True)),
+    ("O1A12345", ("O1A12345", False)),    # No province has code 01.
     ("51AS2345", ("51A52345", True)),     # Not a real two-letter series: S is a misread 5.
     ("51AA2345", ("51A42345", True)),
     ("29MD12345", ("29MD12345", True)),   # MĐ electric motorbike series.
