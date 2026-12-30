@@ -1,0 +1,14 @@
+{
+  "bicycle": "Bicycle",
+  "car": "Car",
+  "motorcycle": "Motorbike",
+  "motor": "Motorbike",
+  "bus": "Bus",
+  "truck": "Truck",
+  "van": "Van",
+  "tricycle": "Tricycle",
+  "awning-tricycle": "Covered tricycle",
+  "person": "Person",
+  "pedestrian": "Pedestrian",
+  "people": "People"
+}

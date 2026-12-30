@@ -2,6 +2,7 @@
   "models": [
     {
       "model_id": "coco_yolo11n_onnx",
+      "label": "YOLO11n (street camera)",
       "task": "object_detection",
       "architecture": "ultralytics_yolo",
       "weights": "models/vehicle/yolo11n.onnx",
@@ -103,6 +104,7 @@
     },
     {
       "model_id": "visdrone_yolo11m_onnx",
+      "label": "YOLO11m (drone)",
       "task": "object_detection",
       "architecture": "ultralytics_yolo",
       "weights": "models/vehicle/best_yolo11m.onnx",
@@ -134,6 +136,7 @@
     },
     {
       "model_id": "traffic_plate_yolo11s_onnx",
+      "label": "YOLO11s",
       "task": "license_plate_detection",
       "architecture": "ultralytics_yolo",
       "weights": "models/plate/plate_yolo11s.onnx",
@@ -153,5 +156,66 @@
         "iou": 0.6
       }
     }
-  ]
+  ],
+  "vehicle_class_names": [
+    "bicycle",
+    "bike",
+    "car",
+    "motorcycle",
+    "motorbike",
+    "motor",
+    "bus",
+    "truck",
+    "van",
+    "tricycle",
+    "awning-tricycle",
+    "vehicle"
+  ],
+  "ocr": [
+    {
+      "label": "PaddleOCR PP-OCRv5",
+      "backend": "paddle_onnx_direct",
+      "folder": "models/ocr/latin_PP-OCRv5_mobile_rec"
+    },
+    {
+      "label": "fast-plate-ocr S",
+      "backend": "fast_plate_ocr",
+      "folder": "models/ocr/fast_plate_s"
+    },
+    {
+      "label": "fast-plate-ocr XS",
+      "backend": "fast_plate_ocr",
+      "folder": "models/ocr/fast_plate_xs"
+    }
+  ],
+  "ocr_backends": {
+    "paddle_onnx_direct": [
+      "inference.onnx",
+      "inference.yml"
+    ],
+    "paddleocr_onnx": [
+      "inference.onnx",
+      "inference.yml"
+    ],
+    "fast_plate_ocr": [
+      "inference.onnx",
+      "plate_config.yaml"
+    ]
+  },
+  "trackers": {
+    "bytetrack": "ByteTrack",
+    "sort": "SORT",
+    "deepsort": "DeepSORT",
+    "ocsort": "OC-SORT",
+    "botsort": "BoT-SORT"
+  },
+  "export": {
+    "imgsz": 640,
+    "opset": 17,
+    "sources": [
+      "tracking_app/models/vehicle/yolo11n.pt",
+      "weights/turning/T1_yolo11m_640_det/best_yolo11m.pt",
+      "tracking_app/models/plate/plate_yolo11s.pt"
+    ]
+  }
 }

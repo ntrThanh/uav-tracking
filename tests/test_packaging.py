@@ -5,26 +5,26 @@ from pathlib import Path
 import cv2
 import numpy as np
 
-from tracking_app import config
+from tracking_app.bootstrap import load_settings
+from tracking_app.common.images import read_image
+from tracking_app.config import Settings, paths
 from tracking_app.engine.trackers import Tracker
-from tracking_app.storage import read_image
 
 
 def test_stale_ocr_folders_fall_back_to_the_bundled_ones(tmp_path, monkeypatch):
     saved = {"ocr_model_dir": str(tmp_path / "moved/rec"), "ocr_detection_dir": str(tmp_path / "moved/det")}
-    path = tmp_path / "settings.json"
-    path.write_text(json.dumps(saved), encoding="utf-8")
-    monkeypatch.setattr(config, "SETTINGS", path)
-    settings = config.load_settings()
-    assert settings.ocr_model_dir == config.Settings.ocr_model_dir
-    assert settings.ocr_detection_dir == config.Settings.ocr_detection_dir
+    (tmp_path / "settings.json").write_text(json.dumps(saved), encoding="utf-8")
+    monkeypatch.setattr(paths, "DATA_DIR", tmp_path)
+    settings = load_settings()
+    assert settings.ocr_model_dir == Settings.ocr_model_dir
+    assert settings.ocr_detection_dir == Settings.ocr_detection_dir
 
 
 def test_packaged_app_writes_outside_the_program_folder(tmp_path, monkeypatch):
-    monkeypatch.setattr(config.sys, "frozen", True, raising=False)
+    monkeypatch.setattr(paths.sys, "frozen", True, raising=False)
     monkeypatch.setenv("XDG_DATA_HOME", str(tmp_path))
     monkeypatch.setenv("LOCALAPPDATA", str(tmp_path))
-    assert config._data_dir() == tmp_path / "GiamSatGiaoThong"
+    assert paths.data_dir() == tmp_path / "GiamSatGiaoThong"
 
 
 def test_read_image_accepts_vietnamese_paths(tmp_path: Path):

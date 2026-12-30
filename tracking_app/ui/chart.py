@@ -5,23 +5,10 @@ import tkinter as tk
 
 from tracking_app.i18n import _
 
-DIRECTION_COLORS = {1: "#257DE0", 2: "#F47230"}
-SINGLE_COLOR = DIRECTION_COLORS[1]
-INK, MUTED, GRID = "#172622", "#5F6F68", "#E3EAE6"
+from . import theme
+from .time_text import clock, duration_label
 
-
-def duration_label(seconds: float) -> str:
-    if seconds >= 3600 and seconds % 3600 == 0:
-        return _("{n} h", n=round(seconds / 3600))
-    if seconds >= 60 and seconds % 60 == 0:
-        return _("{n} min", n=round(seconds / 60))
-    return _("{n} s", n=round(seconds))
-
-
-def clock(seconds: float) -> str:
-    seconds = round(seconds)
-    hours, minutes, rest = seconds // 3600, seconds // 60 % 60, seconds % 60
-    return f"{hours}:{minutes:02}:{rest:02}" if hours else f"{minutes}:{rest:02}"
+SINGLE_COLOR = theme.DIRECTIONS[1]
 
 
 def axis_ticks(top: int, count: int = 4) -> list[int]:
@@ -36,9 +23,8 @@ def axis_ticks(top: int, count: int = 4) -> list[int]:
 
 
 class FlowChart:
-    def __init__(self, parent, font: str) -> None:
-        self.canvas = tk.Canvas(parent, bg="#FFFFFF", highlightthickness=0, height=200, width=10)
-        self.font = font
+    def __init__(self, parent: tk.Misc) -> None:
+        self.canvas = tk.Canvas(parent, bg=theme.WHITE, highlightthickness=0, height=200, width=10)
         self.summary = None
         self._slots: list[tuple[float, float, int]] = []
         self._hovered: int | None = None
@@ -52,7 +38,7 @@ class FlowChart:
 
     def _series(self, cell) -> list[tuple[int, str]]:
         if self.summary.line:
-            return [(cell[1], DIRECTION_COLORS[1]), (cell[2], DIRECTION_COLORS[2])]
+            return [(cell[1], theme.DIRECTIONS[1]), (cell[2], theme.DIRECTIONS[2])]
         return [(cell[0], SINGLE_COLOR)]
 
     def draw(self) -> None:
@@ -63,26 +49,29 @@ class FlowChart:
         if width < 120 or height < 100:
             return
         if self.summary is None or not self.summary.bins:
-            canvas.create_text(width / 2, height / 2, text=_("No results yet"), fill=MUTED, font=(self.font, 12))
+            canvas.create_text(width / 2, height / 2, text=_("No results yet"), fill=theme.MUTED, font=theme.font(12))
             return
         summary = self.summary
         title = _("Vehicles crossing the line") if summary.line else _("Vehicles in view")
-        canvas.create_text(0, 4, anchor="nw", fill=INK, font=(self.font, 12, "bold"),
+        canvas.create_text(0, 4, anchor="nw", fill=theme.INK, font=theme.font(12, "bold"),
                            text=f"{title}, {_('per {step}', step=duration_label(summary.bin_s))}")
         if summary.line:
             x = width - 4
             for direction in (2, 1):
-                item = canvas.create_text(x, 6, anchor="ne", text=_(f"Direction {direction}"), fill=INK,
-                                          font=(self.font, 11))
+                item = canvas.create_text(x, 6, anchor="ne", text=_(f"Direction {direction}"), fill=theme.INK,
+                                          font=theme.font(11))
                 x = canvas.bbox(item)[0] - 8
-                canvas.create_rectangle(x - 12, 9, x, 21, fill=DIRECTION_COLORS[direction], outline="")
+                canvas.create_rectangle(x - 12, 9, x, 21, fill=theme.DIRECTIONS[direction], outline="")
                 x -= 28
         ticks = axis_ticks(max(value for _start, cell in summary.bins for value, _color in self._series(cell)))
         left, right, top, bottom = 14 + 9 * len(str(ticks[-1])), width - 4, 40, height - 28
-        y_of = lambda value: bottom - (bottom - top) * value / ticks[-1]  # noqa: E731
+
+        def y_of(value: float) -> float:
+            return bottom - (bottom - top) * value / ticks[-1]
+
         for tick in ticks:
-            canvas.create_line(left, y_of(tick), right, y_of(tick), fill=GRID)
-            canvas.create_text(left - 8, y_of(tick), anchor="e", text=str(tick), fill=MUTED, font=(self.font, 10))
+            canvas.create_line(left, y_of(tick), right, y_of(tick), fill=theme.LINE)
+            canvas.create_text(left - 8, y_of(tick), anchor="e", text=str(tick), fill=theme.MUTED, font=theme.font(10))
         slot = (right - left) / len(summary.bins)
         series = len(self._series(summary.bins[0][1]))
         bar = min(24.0, max(1.0, (slot * 0.72 - 2 * (series - 1)) / series))
@@ -96,7 +85,7 @@ class FlowChart:
                 x += bar + 2
             self._slots.append((x0, x0 + slot, index))
             if index % label_every == 0:
-                canvas.create_text(x0 + slot / 2, bottom + 14, text=clock(start), fill=MUTED, font=(self.font, 10))
+                canvas.create_text(x0 + slot / 2, bottom + 14, text=clock(start), fill=theme.MUTED, font=theme.font(10))
 
     def _bar(self, x0: float, y0: float, x1: float, y1: float, color: str) -> None:
         """Rounded at the value end, square on the baseline."""
@@ -130,13 +119,15 @@ class FlowChart:
         else:
             lines.append(f"{_('Vehicles')}: {cell[0]}")
         canvas, x0, x1 = self.canvas, *self._slots[index][:2]
-        shade = canvas.create_rectangle(x0, 40, x1, canvas.winfo_height() - 28, fill="#EEF3F0", outline="", tags="hover")
+        shade = canvas.create_rectangle(x0, 40, x1, canvas.winfo_height() - 28, fill=theme.CHART_HOVER,
+                                        outline="", tags="hover")
         canvas.tag_lower(shade)
-        text = canvas.create_text(x1 + 14, 52, anchor="nw", text="\n".join(lines), fill="#FFFFFF",
-                                  font=(self.font, 10), tags="hover")
+        text = canvas.create_text(x1 + 14, 52, anchor="nw", text="\n".join(lines), fill=theme.WHITE,
+                                  font=theme.font(10), tags="hover")
         box = canvas.bbox(text)
         if box[2] + 8 > canvas.winfo_width():
             canvas.move(text, x0 - 28 - box[2], 0)
             box = canvas.bbox(text)
-        canvas.create_rectangle(box[0] - 8, box[1] - 6, box[2] + 8, box[3] + 6, fill=INK, outline="", tags="hover")
+        canvas.create_rectangle(box[0] - 8, box[1] - 6, box[2] + 8, box[3] + 6, fill=theme.INK,
+                                outline="", tags="hover")
         canvas.tag_raise(text)

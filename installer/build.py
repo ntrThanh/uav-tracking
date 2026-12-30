@@ -1,7 +1,7 @@
 """Build the double-click package for the current system: python installer/build.py [--output DIR]
 
-Needs installer/requirements.txt in a clean environment and the ONNX models. PyInstaller cannot cross-build, so the Windows
-package must be built on Windows (see .github/workflows/package.yml).
+Needs installer/requirements.txt in a clean environment and the ONNX models. PyInstaller cannot cross-build, so the
+Windows package must be built on Windows (see .github/workflows/package.yml).
 """
 from __future__ import annotations
 

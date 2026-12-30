@@ -1,4 +1,6 @@
 """Speed estimation from tracks and a road-plane calibration."""
-from .estimator import SpeedCalibration, SpeedEstimator, SpeedReading, contact_point
+from .calibration import SpeedCalibration
+from .estimator import SpeedEstimator, SpeedReading, contact_point
+from .rules import SETTINGS_RULES
 
-__all__ = ["SpeedCalibration", "SpeedEstimator", "SpeedReading", "contact_point"]
+__all__ = ["SETTINGS_RULES", "SpeedCalibration", "SpeedEstimator", "SpeedReading", "contact_point"]

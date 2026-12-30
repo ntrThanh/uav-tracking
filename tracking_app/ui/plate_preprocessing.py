@@ -8,11 +8,12 @@ import cv2
 from PIL import Image, ImageTk
 
 from tracking_app.i18n import _
-from tracking_app.ocr.preprocess import PreprocessStage
+from tracking_app.ocr import PreprocessStage
+
+from . import theme
 
 
-def show_plate_preprocessing(root: tk.Tk, stages: list[PreprocessStage],
-                             track_id: int, evidence: dict) -> tk.Toplevel:
+def show_plate_preprocessing(root: tk.Tk, stages: list[PreprocessStage], track_id: int) -> tk.Toplevel:
     window = tk.Toplevel(root)
     window.title(_("Plate image steps"))
     window.geometry("900x680")
@@ -26,7 +27,7 @@ def show_plate_preprocessing(root: tk.Tk, stages: list[PreprocessStage],
 
     body = ttk.Frame(window)
     body.pack(fill="both", expand=True, padx=20, pady=(0, 20))
-    canvas = tk.Canvas(body, bg="#F4F6F5", highlightthickness=0)
+    canvas = tk.Canvas(body, bg=theme.BG, highlightthickness=0)
     scrollbar = ttk.Scrollbar(body, orient="vertical", command=canvas.yview)
     canvas.configure(yscrollcommand=scrollbar.set)
     scrollbar.pack(side="right", fill="y")
@@ -43,7 +44,7 @@ def show_plate_preprocessing(root: tk.Tk, stages: list[PreprocessStage],
 
     window._photos = []
     for index, stage in enumerate(stages):
-        card = tk.Frame(cards, bg="white", padx=12, pady=12)
+        card = tk.Frame(cards, bg=theme.WHITE, padx=12, pady=12)
         card.grid(row=index // 2, column=index % 2, sticky="nsew", padx=6, pady=6)
         title = _(stage.label)
         if stage.ocr_attempt is not None:
@@ -56,9 +57,9 @@ def show_plate_preprocessing(root: tk.Tk, stages: list[PreprocessStage],
                               max(1, round(image.height * scale))), Image.Resampling.NEAREST)
         photo = ImageTk.PhotoImage(image, master=window)
         window._photos.append(photo)
-        tk.Label(card, image=photo, bg="white").pack(pady=(10, 0))
+        tk.Label(card, image=photo, bg=theme.WHITE).pack(pady=(10, 0))
         tk.Label(card, text=f"{stage.image.shape[1]} × {stage.image.shape[0]} px",
-                 bg="white", fg="#6C7D76", anchor="w").pack(fill="x", pady=(8, 0))
+                 bg=theme.WHITE, fg=theme.MUTED, anchor="w").pack(fill="x", pady=(8, 0))
 
     window.focus_set()
     return window

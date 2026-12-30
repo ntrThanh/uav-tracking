@@ -27,11 +27,11 @@ from pathlib import Path
 import cv2
 import numpy as np
 
+from tracking_app.config import CATALOG, Settings
 from tracking_app.engine.detectors import OnnxDetector
 from tracking_app.engine.models import ModelRegistry
 from tracking_app.engine.schema import Frame, FrameMetadata
 
-CATALOG = Path(__file__).resolve().parent / "models.json"
 IMAGE_SUFFIXES = {".jpg", ".jpeg", ".png", ".bmp"}
 
 
@@ -183,8 +183,10 @@ def quantize(args: argparse.Namespace) -> None:
 # ------------------------------------------------------------------------- compare
 
 def _iou(a: np.ndarray, b: np.ndarray) -> np.ndarray:
-    x1 = np.maximum(a[:, None, 0], b[None, :, 0]); y1 = np.maximum(a[:, None, 1], b[None, :, 1])
-    x2 = np.minimum(a[:, None, 2], b[None, :, 2]); y2 = np.minimum(a[:, None, 3], b[None, :, 3])
+    x1 = np.maximum(a[:, None, 0], b[None, :, 0])
+    y1 = np.maximum(a[:, None, 1], b[None, :, 1])
+    x2 = np.minimum(a[:, None, 2], b[None, :, 2])
+    y2 = np.minimum(a[:, None, 3], b[None, :, 3])
     inter = np.clip(x2 - x1, 0, None) * np.clip(y2 - y1, 0, None)
     area = lambda r: (r[:, 2] - r[:, 0]) * (r[:, 3] - r[:, 1])  # noqa: E731
     return inter / (area(a)[:, None] + area(b)[None, :] - inter + 1e-9)
@@ -194,7 +196,8 @@ def _match(reference, candidate, iou_threshold: float = 0.5):
     """Greedy one-to-one matching by candidate score, same class only."""
     if not reference or not candidate:
         return []
-    ref_boxes = np.array([d.bbox for d in reference]); cand_boxes = np.array([d.bbox for d in candidate])
+    ref_boxes = np.array([d.bbox for d in reference])
+    cand_boxes = np.array([d.bbox for d in candidate])
     ious = _iou(cand_boxes, ref_boxes)
     used, pairs = set(), []
     for c in sorted(range(len(candidate)), key=lambda i: -candidate[i].confidence):
@@ -234,7 +237,8 @@ def compare(args: argparse.Namespace) -> None:
             frame = _frame(image)
             ref, cand = reference.detect(frame).detections, candidate.detect(frame).detections
             pairs = _match(ref, cand)
-            n_ref += len(ref); n_cand += len(cand)
+            n_ref += len(ref)
+            n_cand += len(cand)
             ious += [iou for _, _, iou in pairs]
             score_diffs += [abs(ref[r].confidence - cand[c].confidence) for r, c, _ in pairs]
         matched = len(ious)
@@ -261,8 +265,8 @@ def main() -> None:
     p.add_argument("--output", required=True)
     p.add_argument("--per-video", type=int, default=100)
     p.add_argument("--split", type=float, default=0.7, help="fraction of each video used for calibration")
-    p.add_argument("--vehicle-model", default="coco_yolo11n_onnx")
-    p.add_argument("--vehicle-classes", default="bicycle,car,motorcycle,bus,truck")
+    p.add_argument("--vehicle-model", default=Settings.vehicle_model)
+    p.add_argument("--vehicle-classes", default=Settings.vehicle_classes)
     p.add_argument("--seed", type=int, default=0)
     p.set_defaults(run=calib)
     p = sub.add_parser("quantize")

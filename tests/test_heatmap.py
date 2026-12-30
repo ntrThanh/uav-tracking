@@ -8,7 +8,15 @@ import numpy as np
 import pytest
 
 from tracking_app.engine.schema import FrameMetadata, Track
-from tracking_app.heatmap import HeatmapOptions, TrackPoints, compute, render, zone_table
+from tracking_app.reporting import (
+    HeatmapOptions,
+    TrackPoints,
+    build_heatmap,
+    compute,
+    export_workbook,
+    render,
+    zone_table,
+)
 from tracking_app.storage import SessionStore
 
 SIZE = (320, 240)
@@ -93,15 +101,15 @@ def test_store_builds_heatmap_and_exports_sheet(tmp_path):
         track = Track(1, (80 + i * 5, 80, 120 + i * 5, 120), 0.9, 2, "car", "active", meta.timestamp)
         store.add_points("road", i, meta.timestamp, (track,))
     assert frame.original_width == SIZE[0]
-    background, size = store.heatmap_background("road")
+    background, size = store.background("road")
     assert background is None and size == (215, 120)                  # sized from the boxes
     store.save_session_image("road", "background", np.full((SIZE[1], SIZE[0], 3), 90, np.uint8))
-    background, size = store.heatmap_background("road")
+    background, size = store.background("road")
     assert size == SIZE
-    result, image = store.build_heatmap("road", HeatmapOptions(mode="flow"))
+    result, image = build_heatmap(store, "road", HeatmapOptions(mode="flow"))
     assert image.shape[:2] == (SIZE[1], SIZE[0]) and result.stats["tracks"] == 1
     assert store.session_classes("road") == ["car"]
-    workbook = store.export_excel("road", tmp_path / "road.xlsx")
+    workbook = export_workbook(store, "road", tmp_path / "road.xlsx")
     for mode in ("occupancy", "flow", "slow"):
         assert cv2.imread(str(tmp_path / f"road_evidence/heatmap_{mode}.jpg")) is not None
     with zipfile.ZipFile(workbook) as archive:

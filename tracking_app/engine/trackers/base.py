@@ -67,7 +67,7 @@ class FrameContext:
     warp: np.ndarray | None = None          # (2, 3) camera motion
     image: np.ndarray | None = None         # BGR frame, only for algorithms that ask for it (keep_image)
 
-    def subset(self, mask: np.ndarray) -> "FrameContext":
+    def subset(self, mask: np.ndarray) -> FrameContext:
         return replace(self, embeddings=None if self.embeddings is None else self.embeddings[mask])
 
 

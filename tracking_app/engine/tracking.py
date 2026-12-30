@@ -19,6 +19,7 @@ class TrackerAdapter:
 
     def load(self) -> None:
         from pathlib import Path
+
         from .trackers import Tracker, load_config
         kwargs = {"frame_rate": self.frame_rate}
         if self.det_thresh is not None:
@@ -32,7 +33,8 @@ class TrackerAdapter:
         if self._tracker is None:
             self.load()
         assert self._tracker is not None
-        rows = self._tracker.update(detections_to_numpy(detections), frame.image if self._tracker.requires_image else None)
+        image = frame.image if self._tracker.requires_image else None
+        rows = self._tracker.update(detections_to_numpy(detections), image)
         return tracks_from_numpy(rows, frame.meta, self.algorithm, self.classes)
 
     def reset(self) -> None:

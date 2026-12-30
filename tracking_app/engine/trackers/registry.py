@@ -6,8 +6,10 @@ factory.py changes, because every module of that package is imported on first us
 from __future__ import annotations
 
 import importlib
+import importlib.util
 import pkgutil
-from typing import Callable, TypeVar
+from collections.abc import Callable
+from typing import TypeVar
 
 from .base import TrackingAlgorithm
 
@@ -15,6 +17,14 @@ A = TypeVar("A", bound=type[TrackingAlgorithm])
 
 _REGISTRY: dict[str, type[TrackingAlgorithm]] = {}
 _discovered = False
+# The *_lib variants wrap packages that the app does not ship.
+_PACKAGES = {"sort_lib": ("sort_tracker",), "deepsort_lib": ("deep_sort_realtime",), "bytetrack_lib": ("boxmot",),
+             "ocsort_lib": ("boxmot",), "botsort_lib": ("boxmot", "torch")}
+
+
+def is_installed(name: str) -> bool:
+    """Whether the packages this tracker needs are present."""
+    return all(importlib.util.find_spec(package) for package in _PACKAGES.get(name, ()))
 
 
 def register(name: str) -> Callable[[A], A]:

@@ -6,8 +6,11 @@ tell the caller whether the result is a plausible plate.
 """
 from __future__ import annotations
 
-import re
-from typing import Callable
+from collections.abc import Callable
+from pathlib import Path
+
+from tracking_app.common.files import read_json
+from tracking_app.common.registry import Registry
 
 # Layouts, after Ministry of Public Security circulars 58/2020 (appendix 04), 24/2023 and 79/2024. Older plates stay
 # valid, so all of them are on the road:
@@ -20,23 +23,20 @@ from typing import Callable
 #   TM 12-34         army: two-letter unit, 4 digits
 # Đ is read as D by ``normalize_plate``.
 
-# Circular 51/2025 lists the codes per province; the ones left out below were never assigned or are out of use.
-VN_PROVINCES = frozenset(str(code) for code in range(11, 100)) - {"13", "42", "44", "45", "46", "87", "91", "96"}
-_SERIES_LETTERS = frozenset("ABCDEFGHKLMNPSTUVXYZ")
 # KT army enterprises, LD foreign-invested companies, DA foreign-funded projects, HC limited to restricted areas,
 # TD (TĐ) trial vehicles, CD special-purpose machines, RM trailers, MD and MK as written before 2020.
-# NG, QT, CV, NN are the foreign groups in the order used by circular 36/2010.
-_SPECIAL_SERIES = frozenset({"KT", "LD", "DA", "HC", "TD", "CD", "RM", "MD", "MK", "NG", "QT", "CV", "NN"})
-_FOREIGN_GROUPS = frozenset({"NG", "QT", "CV", "NN"})
-_ARMY_UNITS = frozenset(
-    "AA AB AC AD AN AP AT AV BC BH BK BL BP BS BT BV CA CB CC CH CM CP CV DB HA HB HC HD HE HH HN HQ HT "
-    "KA KB KC KD KK KN KP KT KV ND PA PK PM PP PQ PT PX PY QA QB QH TC TH TK TM TN TT VB VK VT".split())
-
-_TO_DIGIT = str.maketrans("ODQUILJZSBGTA", "0000111258674")
-_TO_LETTER = str.maketrans("0OQ852467", "DDDBSZAGT")
+# NG, QT, CV, NN are the foreign groups.
+_RULES = read_json(Path(__file__).resolve().parent / "plate_rules/vn.json")
+VN_PROVINCES = frozenset(_RULES["provinces"].split())
+_SERIES_LETTERS = frozenset(_RULES["series_letters"])
+_TRAILER_LETTERS = frozenset(_RULES["trailer_and_temporary_letters"])
+_SPECIAL_SERIES = frozenset(_RULES["special_series"].split())
+_FOREIGN_GROUPS = frozenset(_RULES["foreign_groups"].split())
+_ARMY_UNITS = frozenset(_RULES["army_units"].split())
+_TO_DIGIT = str.maketrans(*_RULES["letter_to_digit"])
+_TO_LETTER = str.maketrans(*_RULES["digit_to_letter"])
 # Letters that OCR often returns for a digit after the first series letter (29-B5 read as 29-BS).
-_DIGIT_LOOKALIKES = frozenset("LZSBGTA")
-
+_DIGIT_LOOKALIKES = frozenset(_RULES["digit_lookalikes"])
 
 Formatter = Callable[[str], tuple[str, bool]]
 
@@ -87,7 +87,8 @@ def _domestic(text: str) -> str | None:
     if text[2:4] in _SPECIAL_SERIES and len(number) >= 4:
         return province + text[2:4] + number
     first, second = text[2].translate(_TO_LETTER), text[3]
-    if first not in _SERIES_LETTERS and not (first in "RT" and len(number) < 5):  # R, T: trailers, temporary plates.
+    # R, T: trailers, temporary plates.
+    if first not in _SERIES_LETTERS and not (first in _TRAILER_LETTERS and len(number) < 5):
         return None
     if len(number) < 5:
         # Car with 4 or 5 digits, or motorbike with 4: the character after the letter is always a digit.
@@ -110,21 +111,10 @@ def _army(text: str) -> str | None:
     return text[:2] + number if number else None
 
 
-_FORMATS: dict[str, Formatter] = {"none": no_format, "vn": vietnam_format}
+_FORMATS: Registry[Formatter] = Registry("plate format")
+register_format = _FORMATS.register
+available_formats = _FORMATS.names
+get_format = _FORMATS.get
 
-
-def register_format(name: str, formatter: Formatter) -> None:
-    if name in _FORMATS:
-        raise ValueError(f"Plate format already registered: {name}")
-    _FORMATS[name] = formatter
-
-
-def available_formats() -> tuple[str, ...]:
-    return tuple(sorted(_FORMATS))
-
-
-def get_format(name: str) -> Formatter:
-    try:
-        return _FORMATS[name]
-    except KeyError as exc:
-        raise ValueError(f"Unknown plate format: {name}") from exc
+register_format("none", no_format)
+register_format("vn", vietnam_format)

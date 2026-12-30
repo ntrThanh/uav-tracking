@@ -1,0 +1,15 @@
+{
+  "vehicle_model": {
+    "visdrone_yolo11m": "visdrone_yolo11m_onnx"
+  },
+  "plate_model": {
+    "traffic_plate_yolo11s": "traffic_plate_yolo11s_onnx"
+  },
+  "ocr_backend": {
+    "easyocr": "paddle_onnx_direct",
+    "paddleocr_onnx": "paddle_onnx_direct"
+  },
+  "ocr_model_name": {
+    "en_PP-OCRv5_mobile_rec": "latin_PP-OCRv5_mobile_rec"
+  }
+}

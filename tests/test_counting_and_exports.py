@@ -4,7 +4,6 @@ import csv
 import json
 import re
 import sqlite3
-import types
 import zipfile
 from pathlib import Path
 
@@ -13,10 +12,13 @@ import numpy as np
 import pytest
 
 from tracking_app import i18n
-from tracking_app.config import Settings
-from tracking_app.counting import CountLine, native_error
+from tracking_app.bootstrap import build_settings
+from tracking_app.catalog import vehicle_classes
+from tracking_app.common.native import native_error
+from tracking_app.config import APP_DIR, TUNING, Settings
+from tracking_app.counting import CountLine
 from tracking_app.engine.schema import Track, TrackingResult
-from tracking_app.runner import SessionRunner
+from tracking_app.sessions import SessionRunner
 from tracking_app.storage import SessionStore
 
 needs_rust = pytest.mark.skipif(native_error() is not None, reason=str(native_error()))
@@ -52,7 +54,7 @@ def run_session(tmp_path: Path, **settings):
     runner = SessionRunner(store, pipeline_factory=lambda _settings: FakePipeline())
     video = make_video(tmp_path / "đường phố.avi")
     values = {"ocr_backend": "none", "count_line": LINE.to_json(), **settings}
-    session = runner.start("video", str(video), Settings.from_dict(values), video.name)
+    session = runner.start("video", str(video), build_settings(values), video.name)
     assert runner.join(30)
     state = runner.snapshot()
     assert state["status"] == "completed", state["error"]
@@ -77,29 +79,29 @@ def test_line_is_stored_left_to_right_and_validated():
     assert CountLine.from_json("") is None
     for bad in ("[0,0,0,0]", "[0,0,2,1]", "[1,2]", "x", "[null,0,1,1]", '{"a":1}'):
         with pytest.raises(ValueError):
-            Settings.from_dict({"count_line": bad})
+            build_settings({"count_line": bad})
 
 
 @needs_rust
 def test_live_counts_match_the_stored_session_and_a_new_line_recounts_it(tmp_path):
-    from tracking_app.exports import flow
+    from tracking_app.reporting import summarize_flow
     store, session, state, _video = run_session(tmp_path)
     assert state["directions"] == (1, 1) and state["progress"] == 1.0
     assert state["vehicles"] == {"car": 2, "motorcycle": 1}
-    summary = flow(store, session)
+    summary = summarize_flow(store, session)
     assert summary.total == (3, 1, 1)
     assert dict((name, tuple(cell)) for name, *cell in summary.totals) == {"car": (2, 1, 0), "motorcycle": (1, 0, 1)}
     assert sum(cell[1] for _start, cell in summary.bins) == 1 and summary.bin_s == 1
     store.set_count_line(session, CountLine(0.0, 0.5, 0.3, 0.5))     # only the car's lane
-    assert flow(store, session).total == (3, 1, 0)
+    assert summarize_flow(store, session).total == (3, 1, 0)
     store.set_count_line(session, None)
-    assert flow(store, session).total == (3, 0, 0)
+    assert summarize_flow(store, session).total == (3, 0, 0)
 
 
 @needs_rust
 @pytest.mark.parametrize("stride", (1, 3))
 def test_exports_have_the_expected_content(tmp_path, stride):
-    from tracking_app.exports import FORMATS, export_session
+    from tracking_app.reporting import FORMATS, export_session
     store, session, _state, _video = run_session(tmp_path, stride=stride)
     seen = []
     folder = tmp_path / "kết quả"
@@ -138,16 +140,17 @@ def test_exports_have_the_expected_content(tmp_path, stride):
 @needs_rust
 def test_failed_or_cancelled_export_leaves_nothing(tmp_path):
     import threading
-    from tracking_app.exports import Cancelled, SourceVideoMissing, export_session
+
+    from tracking_app.reporting import ExportCancelledError, SourceVideoMissingError, export_session
     store, session, _state, video = run_session(tmp_path)
     folder = tmp_path / "out"
     cancel = threading.Event()
     cancel.set()
-    with pytest.raises(Cancelled):
+    with pytest.raises(ExportCancelledError):
         export_session(store, session, folder, ("csv", "mp4"), cancel=cancel)
     assert not folder.exists()
     moved = video.rename(tmp_path / "moved.avi")
-    with pytest.raises(SourceVideoMissing):
+    with pytest.raises(SourceVideoMissingError):
         export_session(store, session, folder, ("mp4",))
     export_session(store, session, folder, ("mp4",), source=moved)
     assert len(read_video(folder / "video.mp4")[0]) == FRAMES
@@ -160,13 +163,11 @@ def test_failed_or_cancelled_export_leaves_nothing(tmp_path):
 
 
 @needs_rust
-def test_camera_session_is_recorded_and_exported(tmp_path, monkeypatch):
-    from tracking_app import runner as module
-    from tracking_app.exports import export_session, flow
+def test_camera_session_is_recorded_and_exported(tmp_path):
+    from tracking_app.engine.sources import FrameSource
+    from tracking_app.reporting import export_session, summarize_flow
     video = make_video(tmp_path / "camera.avi")
-    real = module.FrameSource
-
-    class Camera(real):  # A file that pretends to be a camera with wall clock times.
+    class Camera(FrameSource):  # A file that pretends to be a camera with wall clock times.
         def __init__(self, _uri, source_id, kind, **options):
             super().__init__(str(video), source_id, "video", stride=options["stride"])
 
@@ -177,15 +178,15 @@ def test_camera_session_is_recorded_and_exported(tmp_path, monkeypatch):
             for frame in super().__iter__():
                 yield replace(frame, meta=replace(frame.meta, timestamp=1.8e9 + frame.meta.frame_id / 10))
 
-    monkeypatch.setattr(module, "FrameSource", Camera)
     store = SessionStore(tmp_path / "data/sessions.sqlite3")
-    session_runner = SessionRunner(store, pipeline_factory=lambda _settings: FakePipeline())
-    settings = Settings.from_dict({"ocr_backend": "none", "count_line": LINE.to_json()})
+    session_runner = SessionRunner(store, pipeline_factory=lambda _settings: FakePipeline(),
+                                   source_factory=Camera)
+    settings = build_settings({"ocr_backend": "none", "count_line": LINE.to_json()})
     session = session_runner.start("rtsp", "rtsp://user:secret@camera/1", settings, "Camera RTSP")
     assert session_runner.join(30) and session_runner.snapshot()["error"] is None
     assert session_runner.snapshot()["progress"] is None
     assert store.session(session)["source_uri"] is None              # the address holds a password
-    assert flow(store, session).bins[0][0] == 0 and len(flow(store, session).bins) == 4
+    assert summarize_flow(store, session).bins[0][0] == 0 and len(summarize_flow(store, session).bins) == 4
     export_session(store, session, tmp_path / "out", ("mp4", "csv"))
     frames, _fps = read_video(tmp_path / "out/video.mp4")
     assert len(frames) == FRAMES
@@ -196,32 +197,55 @@ def test_databases_from_older_versions_are_upgraded(tmp_path):
     path = tmp_path / "sessions.sqlite3"
     with sqlite3.connect(path) as db:
         db.execute("CREATE TABLE sessions (id TEXT PRIMARY KEY, source_kind TEXT NOT NULL, source_label TEXT NOT NULL,"
-                   "started_at TEXT NOT NULL, ended_at TEXT, status TEXT NOT NULL, error TEXT, settings_json TEXT NOT NULL)")
+                   "started_at TEXT NOT NULL, ended_at TEXT, status TEXT NOT NULL, error TEXT,"
+                   "settings_json TEXT NOT NULL)")
         db.execute("INSERT INTO sessions VALUES('old','video','a.mp4','2026-01-01',NULL,'completed',NULL,'{}')")
     for _attempt in range(2):
         store = SessionStore(path)
     assert store.session("old")["source_uri"] is None and store.count_line("old") is None
 
 
+def _literal_texts(path):
+    """Texts given to ``_`` in this file."""
+    for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
+        if (isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id == "_" and node.args
+                and isinstance(node.args[0], (ast.Constant, ast.IfExp))):
+            yield from (item.value for item in ast.walk(node.args[0])
+                        if isinstance(item, ast.Constant) and isinstance(item.value, str))
+
+
 def test_every_interface_text_has_a_translation():
-    root = Path(i18n.__file__).parent
-    missing = set()
-    for path in (*sorted((root / "ui").glob("*.py")), root / "storage.py"):
-        for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
-            if isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id == "_" and node.args:
-                for item in ast.walk(node.args[0]):
-                    if (isinstance(node.args[0], (ast.Constant, ast.IfExp)) and isinstance(item, ast.Constant)
-                            and isinstance(item.value, str) and item.value not in i18n.VI):
-                        missing.add(item.value)
-    from tracking_app.heatmap import MODE_LABELS
-    from tracking_app.ui import desktop, export_dialog, layout
-    labels = [*desktop.STATUS_LABELS.values(), *export_dialog.LABELS.values(), *layout.SOURCE_KINDS.values(),
-              *layout.PAGES.values(), *MODE_LABELS.values(), *i18n.CLASSES.values(), "Direction 1", "Direction 2",
-              *(title for _key, title in layout.STAGES), *(title for _g, title, _f, _c in layout.SETTINGS_GROUPS),
-              *(label for _g, _t, fields, _c in layout.SETTINGS_GROUPS for _key, label in fields)]
-    missing |= {label for label in labels if label not in i18n.VI}
-    assert not missing
-    for english, vietnamese in i18n.VI.items():
+    from tracking_app.i18n.translator import CLASSES
+    from tracking_app.reporting import MODE_LABELS
+    from tracking_app.ui import (
+        evidence_panel,
+        export_dialog,
+        fields,
+        flow_view,
+        live_page,
+        model_choices,
+        results_page,
+        settings_page,
+        status,
+        timing_panel,
+        vehicles_view,
+    )
+    known = i18n.translations("vi")
+    pages = (live_page.LivePage, results_page.ResultsPage, settings_page.SettingsPage, flow_view.FlowView,
+             vehicles_view.VehiclesView)
+    texts = {text for folder in ("ui", "reporting") for path in (APP_DIR / folder).glob("*.py")
+             for text in _literal_texts(path)}
+    for labels in (status.STATUS_LABELS, export_dialog.LABELS, live_page.SOURCE_KINDS, MODE_LABELS, CLASSES,
+                   timing_panel.STAGES, flow_view.COLUMNS, vehicles_view.COLUMNS):
+        texts |= set(labels.values())
+    texts |= {*timing_panel.COLUMNS, *flow_view.TILES, *(page.title for page in pages),
+              *(choice.title for choice in model_choices.MODEL_CHOICES),
+              *(text for picture in evidence_panel.PICTURES for text in (picture.title, picture.nothing)),
+              *(text for _name, title, options in settings_page.PRESETS for text in (title, *options.values())),
+              *(text for group in fields.ADVANCED_GROUPS
+                for text in (group.title, *(label for _key, label in group.fields)))}
+    assert not {text for text in texts if text not in known}
+    for english, vietnamese in known.items():
         assert sorted(re.findall(r"{\w+}", english)) == sorted(re.findall(r"{\w+}", vietnamese)), english
 
 
@@ -238,7 +262,8 @@ def test_language_switch_and_error_translation():
 
 
 def test_chart_ticks_are_whole_numbers_that_cover_the_data():
-    from tracking_app.ui.chart import axis_ticks, clock
+    from tracking_app.ui.chart import axis_ticks
+    from tracking_app.ui.time_text import clock
     for top in (0, 1, 3, 4, 5, 17, 99, 1234):
         ticks = axis_ticks(top)
         assert ticks[0] == 0 and ticks[-1] >= max(1, top) and len(ticks) <= 5
@@ -246,7 +271,7 @@ def test_chart_ticks_are_whole_numbers_that_cover_the_data():
 
 
 def test_scenes_match_the_model_classes():
-    from tracking_app.ui.desktop import SCENES
-    for values in SCENES.values():
-        Settings.from_dict(values)
-    assert types.MappingProxyType(SCENES)["street"]["vehicle_model"] == Settings.vehicle_model
+    for model_id in TUNING.ui.scenes.values():
+        build_settings({"vehicle_model": model_id, "vehicle_classes": vehicle_classes(model_id)})
+    assert TUNING.ui.scenes["street"] == Settings.vehicle_model
+    assert vehicle_classes(Settings.vehicle_model) == Settings.vehicle_classes

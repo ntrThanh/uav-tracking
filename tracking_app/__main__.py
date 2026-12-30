@@ -1,9 +1,9 @@
 """Start the desktop application."""
 import os
-from pathlib import Path
 import subprocess
 import sys
 import sysconfig
+from pathlib import Path
 
 
 def _prefer_system_tk_with_xft() -> None:
@@ -38,12 +38,13 @@ def _prefer_system_tk_with_xft() -> None:
 
 _prefer_system_tk_with_xft()
 
-import tkinter as tk
+import tkinter as tk  # noqa: E402
 
-from .ui.desktop import main
+from tracking_app.ui import run_app  # noqa: E402 - after Tk has been chosen
 
 if __name__ == "__main__":
     try:
-        main()
+        run_app()
     except tk.TclError as exc:
-        raise SystemExit(f"Could not open the Tkinter window: {exc}. Run this in a desktop session with an active DISPLAY.") from exc
+        raise SystemExit(f"Could not open the Tkinter window: {exc}. "
+                         "Run this in a desktop session with an active DISPLAY.") from exc

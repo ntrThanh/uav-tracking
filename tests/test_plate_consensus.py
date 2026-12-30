@@ -6,11 +6,11 @@ import json
 import cv2
 import numpy as np
 
-from tracking_app.config import Settings
+from tracking_app.bootstrap import build_settings
 from tracking_app.engine.schema import Track, TrackingResult
-from tracking_app.ocr.consensus import PlateConsensus
+from tracking_app.ocr import PlateConsensus
 from tracking_app.pipeline import PlateRead
-from tracking_app.runner import SessionRunner
+from tracking_app.sessions import SessionRunner
 from tracking_app.storage import SessionStore
 
 
@@ -68,7 +68,7 @@ def test_runner_persists_online_correction_and_matching_evidence(tmp_path):
     store = SessionStore(tmp_path / "sessions.sqlite3")
     store.start("test", "video", "plates.avi", "2026-01-01T00:00:00Z", json.dumps({}))
     runner = SessionRunner(store, pipeline_factory=lambda settings: FakePipeline())
-    runner._run("test", "video", str(video), Settings.from_dict({"ocr_backend": "none"}))
+    runner.run("test", "video", str(video), build_settings({"ocr_backend": "none"}))
 
     assert runner.snapshot()["status"] == "completed"
     assert store.tracks("test")[0]["plate"] == "59A12345"

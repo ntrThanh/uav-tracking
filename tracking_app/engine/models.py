@@ -32,6 +32,9 @@ class ModelRegistry:
         except KeyError as exc:
             raise KeyError(f"unknown model {model_id!r}") from exc
 
+    def models(self) -> tuple[ModelMetadata, ...]:
+        return tuple(self._models.values())
+
     def path(self, model_id: str, verify_checksum: bool = True) -> Path:
         model = self.get(model_id)
         path = Path(model.weights)
@@ -51,7 +54,7 @@ class ModelRegistry:
         return path
 
     @classmethod
-    def from_json(cls, path: str | Path) -> "ModelRegistry":
+    def from_json(cls, path: str | Path) -> ModelRegistry:
         path = Path(path).resolve()
         data = json.loads(path.read_text(encoding="utf-8"))
         if not isinstance(data, dict) or not isinstance(data.get("models"), list):

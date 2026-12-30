@@ -1,14 +1,15 @@
 """Vehicle detection depends on a contract, not one model architecture."""
 from __future__ import annotations
 
+from collections.abc import Callable
 from dataclasses import replace
-from typing import Callable, Protocol
+from typing import Protocol
 
+from tracking_app.catalog import configured_registry, registry
+from tracking_app.common.registry import Registry
+from tracking_app.config import Settings
 from tracking_app.engine.detectors import build_detector
-from tracking_app.engine.models import ModelRegistry
 from tracking_app.engine.schema import DetectionResult, Frame
-
-from tracking_app.config import CATALOG, Settings
 
 
 class VehicleDetector(Protocol):
@@ -24,43 +25,32 @@ class FilteredVehicleDetector:
     def detect(self, frame: Frame) -> DetectionResult:
         result = self.detector.detect(frame)
         return replace(result, detections=tuple(d for d in result.detections
-                                                 if d.class_name.lower() in self.names))
+                                                if d.class_name.lower() in self.names))
 
     def close(self) -> None:
         self.detector.close()
 
 
-Factory = Callable[[Settings], VehicleDetector]
-_BACKENDS: dict[str, Factory] = {}
-
-
-def register_backend(name: str, factory: Factory) -> None:
-    if name in _BACKENDS:
-        raise ValueError(f"Vehicle backend already registered: {name}")
-    _BACKENDS[name] = factory
-
-
-def available_backends() -> tuple[str, ...]:
-    return tuple(sorted(_BACKENDS))
+_BACKENDS: Registry[Callable[[Settings], VehicleDetector]] = Registry("vehicle_backend")
+register_backend = _BACKENDS.register
+available_backends = _BACKENDS.names
 
 
 def create_detector(settings: Settings) -> VehicleDetector:
-    try:
-        return _BACKENDS[settings.vehicle_backend](settings)
-    except KeyError as exc:
-        raise ValueError(f"Unknown vehicle backend: {settings.vehicle_backend}") from exc
+    return _BACKENDS.get(settings.vehicle_backend)(settings)
+
+
+def class_names(text: str) -> set[str]:
+    """The comma-separated setting as a set of lower-case names."""
+    return {name.strip().lower() for name in text.split(",") if name.strip()}
 
 
 def _engine(settings: Settings) -> VehicleDetector:
-    catalog = ModelRegistry.from_json(CATALOG)
-    model = catalog.get(settings.vehicle_model)
-    registry = ModelRegistry(catalog.base_dir)
-    names = {name.strip().lower() for name in settings.vehicle_classes.split(",") if name.strip()}
-    keep = sorted(class_id for class_id, name in model.classes.items() if name.lower() in names)
-    registry.register(replace(model, postprocess={**model.postprocess, "keep_classes": keep,
-                                                  "conf": settings.confidence, "iou": settings.iou}))
-    detector = build_detector(settings.vehicle_model, registry, settings.device)
-    return FilteredVehicleDetector(detector, names)
+    names = class_names(settings.vehicle_classes)
+    classes = registry().get(settings.vehicle_model).classes
+    keep = sorted(class_id for class_id, name in classes.items() if name.lower() in names)
+    models = configured_registry(settings.vehicle_model, keep_classes=keep, conf=settings.confidence, iou=settings.iou)
+    return FilteredVehicleDetector(build_detector(settings.vehicle_model, models, settings.device), names)
 
 
 register_backend("engine", _engine)

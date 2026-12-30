@@ -1,0 +1,21 @@
+{
+  "sources": [
+    "Circulars 58/2020 (appendix 04), 24/2023, 79/2024 and 51/2025 of the Ministry of Public Security",
+    "Circular 36/2010 for the foreign groups"
+  ],
+  "provinces": "11 12 14 15 16 17 18 19 20 21 22 23 24 25 26 27 28 29 30 31 32 33 34 35 36 37 38 39 40 41 43 47 48 49 50 51 52 53 54 55 56 57 58 59 60 61 62 63 64 65 66 67 68 69 70 71 72 73 74 75 76 77 78 79 80 81 82 83 84 85 86 88 89 90 92 93 94 95 97 98 99",
+  "series_letters": "ABCDEFGHKLMNPSTUVXYZ",
+  "trailer_and_temporary_letters": "RT",
+  "special_series": "CD CV DA HC KT LD MD MK NG NN QT RM TD",
+  "foreign_groups": "CV NG NN QT",
+  "army_units": "AA AB AC AD AN AP AT AV BC BH BK BL BP BS BT BV CA CB CC CH CM CP CV DB HA HB HC HD HE HH HN HQ HT KA KB KC KD KK KN KP KT KV ND PA PK PM PP PQ PT PX PY QA QB QH TC TH TK TM TN TT VB VK VT",
+  "letter_to_digit": [
+    "ODQUILJZSBGTA",
+    "0000111258674"
+  ],
+  "digit_to_letter": [
+    "0OQ852467",
+    "DDDBSZAGT"
+  ],
+  "digit_lookalikes": "LZSBGTA"
+}

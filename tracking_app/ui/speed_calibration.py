@@ -2,58 +2,18 @@
 from __future__ import annotations
 
 import tkinter as tk
+from collections.abc import Callable
 from tkinter import messagebox, ttk
-from typing import Callable
 
 import cv2
 import numpy as np
 from PIL import Image, ImageTk
 
 from tracking_app.i18n import _, error_text
-from tracking_app.engine.sources import open_rtsp_capture
 from tracking_app.speed import SpeedCalibration
 
-POINT_COLORS = ("#E5484D", "#F5A524", "#30A46C", "#3E63DD")
-
-
-def video_duration(uri: str) -> float:
-    """Length of a video file in seconds, or 0 when it cannot be read."""
-    cap = cv2.VideoCapture(uri)
-    try:
-        fps = cap.get(cv2.CAP_PROP_FPS) or 25
-        frames = cap.get(cv2.CAP_PROP_FRAME_COUNT) or 0
-        return max(0.0, frames / fps) if cap.isOpened() else 0.0
-    finally:
-        cap.release()
-
-
-def grab_frame(kind: str, uri: str, seconds: float = 1.0) -> np.ndarray:
-    """One frame from the selected source; for a video, the frame at `seconds` (default one second in)."""
-    if kind == "video":
-        cap = cv2.VideoCapture(uri)
-        fps = cap.get(cv2.CAP_PROP_FPS) or 25
-        total = int(cap.get(cv2.CAP_PROP_FRAME_COUNT) or 0)
-        index = max(0, round(seconds * fps))
-        if total > 0:
-            index = min(index, total - 1)
-        cap.set(cv2.CAP_PROP_POS_FRAMES, index)
-    elif kind == "usb":
-        cap = cv2.VideoCapture(int(uri))
-    else:
-        # Same open/read timeouts as a session, so a dead camera cannot freeze the UI for long.
-        cap = open_rtsp_capture(uri)
-    try:
-        if not cap.isOpened():
-            raise OSError("Could not open the selected source")
-        ok, image = cap.read()
-        if not ok or image is None:
-            cap.set(cv2.CAP_PROP_POS_FRAMES, 0)
-            ok, image = cap.read()
-        if not ok or image is None:
-            raise OSError("Could not read a frame from the selected source")
-        return image
-    finally:
-        cap.release()
+from . import theme
+from .source_frames import grab_frame, video_duration
 
 
 class SpeedCalibrationDialog:
@@ -101,7 +61,7 @@ class SpeedCalibrationDialog:
         ttk.Button(form, text=_("Turn off"), command=self._turn_off).pack(side="right", padx=(0, 8))
         self._build_frame_picker()
 
-        self.canvas = tk.Canvas(self.window, bg="#101C18", highlightthickness=0, cursor="crosshair")
+        self.canvas = tk.Canvas(self.window, bg=theme.VIDEO_BG, highlightthickness=0, cursor="crosshair")
         self.canvas.pack(fill="both", expand=True, padx=20, pady=(8, 20))
         self.canvas.bind("<Configure>", lambda _e: self._draw())
         self.canvas.bind("<Button-1>", self._click)
@@ -172,9 +132,9 @@ class SpeedCalibrationDialog:
         view = [self._to_view(p) for p in self.points]
         if len(view) >= 2:
             canvas.create_line(*[c for p in view + ([view[0]] if len(view) == 4 else []) for c in p],
-                               fill="#FFD23F", width=2)
+                               fill=theme.CALIBRATION_ZONE, width=2)
         for index, (x, y) in enumerate(view):
-            color = POINT_COLORS[index]
+            color = theme.CALIBRATION_POINTS[index]
             canvas.create_oval(x - 7, y - 7, x + 7, y + 7, fill=color, outline="white", width=2)
             canvas.create_text(x + 14, y - 14, text=str(index + 1), fill="white", font=("TkDefaultFont", 13, "bold"))
 
@@ -218,12 +178,12 @@ class SpeedCalibrationDialog:
             return
         # Rectify the zone plus a margin at 40 px per meter, so markings can be checked by eye.
         margin, ppm = 2.0, 40.0
-        w, l = calibration.width_m, calibration.length_m
-        scale = min(ppm, 900 / (w + 2 * margin), 700 / (l + 2 * margin))
+        width, length = calibration.width_m, calibration.length_m
+        scale = min(ppm, 900 / (width + 2 * margin), 700 / (length + 2 * margin))
         to_pixels = np.array([[scale, 0, margin * scale], [0, scale, margin * scale], [0, 0, 1]])
-        size = (round((w + 2 * margin) * scale), round((l + 2 * margin) * scale))
+        size = (round((width + 2 * margin) * scale), round((length + 2 * margin) * scale))
         top = cv2.warpPerspective(self.image, to_pixels @ calibration.homography, size)
-        corners = (np.array([[0, 0], [w, 0], [w, l], [0, l]]) + margin) * scale
+        corners = (np.array([[0, 0], [width, 0], [width, length], [0, length]]) + margin) * scale
         cv2.polylines(top, [corners.astype(np.int32)], True, (63, 210, 255), 2, cv2.LINE_AA)
         window = tk.Toplevel(self.window)
         window.title(_("Top view"))

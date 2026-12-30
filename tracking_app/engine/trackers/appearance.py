@@ -1,7 +1,8 @@
 """OSNet appearance encoder on ONNX Runtime, shared by DeepSORT and BoT-SORT.
 
 The network is osnet_x0_25 trained on MSMT17, exported from the boxmot checkpoint. Cropping and preprocessing follow
-boxmot, so features match the PyTorch version. The algorithms depend on the AppearanceEncoder protocol, not on this class.
+boxmot, so features match the PyTorch version. The algorithms depend on the AppearanceEncoder protocol, not on this
+class.
 """
 from __future__ import annotations
 

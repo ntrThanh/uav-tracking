@@ -6,7 +6,7 @@ The window is in Vietnamese or English; switch at the bottom left. It has three 
 
 - **Analyze**: press the three numbered buttons. **1. Choose video** (or type an RTSP address or USB camera number), **2. Draw line** (optional: drag across the road to count vehicles in both directions), **3. Start**. The page shows the vehicle count, the count per direction, progress and processing speed. **Details** lists the time spent in each step.
 - **Results**: **Traffic flow** shows totals, a chart over time and a table per vehicle type. **Edit line** recounts a finished session with another line, without running the video again. **Vehicle list** shows plates, paths and snapshots. **Heatmap** and **Export files** are on the right.
-- **Settings**: scene (street camera or drone), processing (**Fast** reads every 3rd frame, **Thorough** every frame) and speed limit. **Show advanced** opens every model, tracker and threshold. Each card has its own **Save** and **Defaults**.
+- **Settings**: scene (street camera or drone), processing (**Fast** reads every 3rd frame, **Thorough** every frame), speed limit, and the four models: find vehicles, find plates, read plates, tracking. **Add model...** registers your own file, see [Models](#add-your-own-models). **Show advanced** opens the thresholds. Each card has its own **Save** and **Defaults**.
 
 Selecting a track in **Results** shows its trajectory drawn on the last frame where that vehicle was seen, plus a vehicle snapshot and a plate snapshot when the plate detector found one. The trajectory image marks the starting point, ending point, and final vehicle box in original-frame coordinates. Evidence is saved as JPEG files under `outputs/tracking_app/evidence/<session_id>/`. Plate images are retained even when OCR cannot read the text. Excel export copies the trajectory and crop images into a folder beside the workbook and lists their relative paths in the Vehicles sheet. Sessions recorded before evidence capture was added have no snapshots; run the source again to capture them.
 
@@ -79,23 +79,51 @@ python installer/build.py
 
 The result is `dist/GiamSatGiaoThong-Linux.tar.gz` or `dist/GiamSatGiaoThong-Windows.zip`. A package only runs on the system it was built on; a Linux package needs a distribution at least as new as the build machine. The `Package desktop app` workflow in GitHub Actions builds and tests both. Pushing a tag such as `app-v1.0.0` also publishes both packages as a GitHub release, with the text of `installer/RELEASE_NOTES.md`. The packaged app stores results, settings and `app.log` in `%LOCALAPPDATA%\GiamSatGiaoThong` on Windows and `~/.local/share/GiamSatGiaoThong` on Linux. To check a built package, run `GiamSatGiaoThong --self-test VIDEO REPORT.txt`.
 
-## Modules and replacement points
+## Architecture
 
-| Directory | Responsibility | Contract |
-|---|---|---|
-| `vehicle/` | Detect vehicles | `VehicleDetector.detect(frame)` |
-| `tracking/` | Assign IDs and maintain tracks | `VehicleTracker.update(frame, detections)` |
-| `plate/` | Find plates within tracked vehicles | `PlateDetector.detect(frame, tracks)` |
-| `ocr/` | Read text from plate crops | `PlateReader.read(crop)` |
-| `pipeline/` | Connect the components | `InferencePipeline.process(frame)` |
-| `engine/` | App-owned ONNX runtime, frame source, ROI adapter, and tracker implementations | `FrameSource`, `OnnxDetector`, `TrackerAdapter` |
-| `ui/` | Tkinter desktop window | Calls `SessionRunner` and `SessionStore` |
+The app is a modular monolith: one program made of modules with clear borders. A module may import only modules listed above it, and only through that module's `__init__.py` (`engine`, `common`, `config.paths` and `config.tuning` are the exceptions). `tests/test_architecture.py` checks these rules on every import.
 
-`runner.py` manages the video or stream lifecycle, persistence, and preview. It accepts a `pipeline_factory` constructor argument so the whole pipeline can be replaced. The desktop app uses its own engine in `tracking_app/engine`, including ONNX adapters, frame sources, track ROI logic, tracker algorithms, and tracker configurations. It does not import `src/engine` or `src/trackers` at runtime. The research packages remain available to other project scripts. To add a backend, create a Python file in `tracking_app/plugins/`, implement its contract, and call the corresponding module's `register_backend(name, factory)`. Plugin files load when the app starts, so `runner.py` and `pipeline/session.py` do not need changes. New backend names appear in the interface. For example:
+| Module | Responsibility |
+|---|---|
+| `common/`, `engine/` | Small helpers; the ONNX runtime, frame source and tracking algorithms |
+| `config/`, `i18n/` | Paths, settings and tuning values; translations |
+| `catalog/` | List of built-in and user models |
+| `vehicle/`, `plate/`, `tracking/`, `ocr/`, `speed/`, `counting/`, `rendering/` | One feature each; they do not know each other |
+| `pipeline/`, `storage/` | Run the features on one frame; SQLite and evidence images |
+| `sessions/`, `reporting/` | Run a whole video or stream; flow, heatmaps and exported files |
+| `plugins/` | Your own backends |
+| `bootstrap.py` | Connects all modules and creates the services |
+| `remote/`, `ui/` | Model server prototype; the Tkinter window |
+
+### Where values are kept
+
+| File | Content |
+|---|---|
+| `models.json` | Models, OCR models, trackers, vehicle class names |
+| `config/defaults/settings.json` | Default of every setting in the window |
+| `config/defaults/limits.json` | Allowed range of each setting |
+| `config/defaults/tuning.json` | Internal values: buffers, image quality, time limits, heatmap and window parameters |
+| `config/defaults/migrations.json` | How settings saved by older versions are updated |
+| `ocr/plate_rules/vn.json` | Vietnamese plate rules and province codes |
+| `i18n/vi.json` | Vietnamese text |
+
+### Extending the app
+
+- **Language**: add `i18n/<code>.json` with the same structure as `vi.json`.
+- **Export format**: add its file name and its writer in `reporting/export.py`.
+- **Backend**: create a Python file in `plugins/`, implement the contract and call `register_backend(name, factory)` of the module. It is loaded when the app starts and appears in the interface.
+
+| Module | Contract |
+|---|---|
+| `vehicle` | `VehicleDetector.detect(frame)` |
+| `tracking` | `VehicleTracker.update(frame, detections)` |
+| `plate` | `PlateDetector.detect(frame, tracks)` |
+| `ocr` | `PlateReader.read(crop)` |
 
 ```python
 # tracking_app/plugins/my_ocr.py
 from tracking_app.ocr import register_backend
+
 
 class MyReader:
     def __init__(self, settings):
@@ -105,11 +133,25 @@ class MyReader:
         # Return (plate_text, confidence) or None.
         return None
 
+
 register_backend("my_ocr", MyReader)
 ```
 
+`SessionRunner` also accepts a `pipeline_factory` and a `source_factory`, so the whole pipeline or the video source can be replaced. The app does not import `src/engine` or `src/trackers`; those research packages remain available to other project scripts.
+
+Coding conventions are in `tracking_app/ruff.toml`. Check the code with `ruff check tracking_app` and `python -m pytest tests`.
+
 Models and algorithms for the `engine` backend are validated against the catalog. A custom backend should validate its own settings.
 Custom pipelines can provide a plate bounding box in `PlateRead.bbox` to enable plate snapshots; vehicle snapshots use each track's bounding box. The built-in pipeline supplies the plate box even when OCR returns no text.
+
+### Add your own models
+
+- **Find vehicles**, **Find plates**: any YOLO detection model exported to ONNX by Ultralytics (`yolo export format=onnx`). Class names and image size are read from the file. RF-DETR and Faster R-CNN files are not supported.
+- **Read plates**: pick `inference.onnx` in a folder that also has `inference.yml` (PaddleOCR text recognition) or `plate_config.yaml` (fast-plate-ocr).
+
+The file is checked by running it once and stays where it is; the list is saved in `models.json` in the app's data folder. If the file is later moved or deleted, the app returns to the default model.
+
+Two [fast-plate-ocr](https://github.com/ankandrew/fast-plate-ocr) models (MIT license) are included as alternatives to PaddleOCR.
 
 The default OCR backend runs two locally exported PaddleOCR models directly with ONNX Runtime: `tracking_app/models/ocr/PP-OCRv5_mobile_det/inference.onnx` and `tracking_app/models/ocr/latin_PP-OCRv5_mobile_rec/inference.onnx`. Each directory also contains `inference.yml`. This backend does not download models or require the PaddleOCR package. To use the official PaddleOCR package instead, install `tracking_app/requirements-paddle-sdk.txt` and select `paddleocr_onnx` in the app. Both models were tested with PaddleOCR and ONNX Runtime on `server22`. The YOLO plate model finds plate regions; the OCR models locate and read text in those regions. Selecting the `none` OCR backend leaves the plate text empty. Excel export uses Python's standard library. See the [PaddleOCR ONNX Runtime documentation](https://www.paddleocr.ai/latest/en/version3.x/pipeline_usage/OCR.html).
 
@@ -153,4 +195,4 @@ Filter by vehicle class and by video time (**From** / **To** in seconds), adjust
 
 Sessions save their first frame as `evidence/<session_id>/background.jpg` to draw the maps on. Older sessions use their latest trajectory image instead. Points of boxes ending within 1% of the frame height from the bottom edge are ignored: those vehicles are cut off by the frame, so the box bottom is the border, not the road contact point. A gap longer than 1 s in a track counts as a lost track, not as presence.
 
-Excel export adds a **Heatmap** sheet and the three heatmap images (`heatmap_occupancy.jpg`, `heatmap_flow.jpg`, `heatmap_slow.jpg`) to the evidence folder. The sheet lists each analysis with its totals and hotspot, then each map summed over an 8 × 6 grid of the frame (vehicle-seconds per zone, or the largest vehicle count in the zone for flow) so zones can be compared or charted in the spreadsheet. The heatmap code is in `tracking_app/heatmap.py`.
+Excel export adds a **Heatmap** sheet and the three heatmap images (`heatmap_occupancy.jpg`, `heatmap_flow.jpg`, `heatmap_slow.jpg`) to the evidence folder. The sheet lists each analysis with its totals and hotspot, then each map summed over an 8 × 6 grid of the frame (vehicle-seconds per zone, or the largest vehicle count in the zone for flow) so zones can be compared or charted in the spreadsheet. The heatmap code is in `tracking_app/reporting/heatmap.py`.

@@ -11,8 +11,10 @@ from datetime import datetime
 from pathlib import Path
 from tkinter import filedialog, messagebox, ttk
 
-from tracking_app.exports import FORMATS, Cancelled, SourceVideoMissing, export_session
 from tracking_app.i18n import _, error_text
+from tracking_app.reporting import FORMATS, ExportCancelledError, SourceVideoMissingError, export_session
+
+from .source_frames import video_file_types
 
 LABELS = {"mp4": "Annotated video (MP4)", "xlsx": "Excel report", "csv": "Flow table (CSV)",
           "json": "Vehicle paths (JSON)", "mot": "Tracking data (MOT .txt)"}
@@ -78,8 +80,7 @@ class ExportDialog:
             title = _("Find the original video: {name}", name=session["source_label"])
             self.info.set(title)
             chosen = filedialog.askopenfilename(parent=self.window, title=title,
-                                                filetypes=[(_("Video"), "*.mp4 *.avi *.mov *.mkv *.webm"),
-                                                           (_("All files"), "*.*")])
+                                                filetypes=video_file_types())
             if not chosen:
                 return
             source = Path(chosen)
@@ -110,7 +111,7 @@ class ExportDialog:
         if self.thread.is_alive():
             self._timer = self.window.after(150, self._poll)
             return
-        if isinstance(self.error, Cancelled):
+        if isinstance(self.error, ExportCancelledError):
             return
         for widget in (*self.checks, self.button):
             widget.configure(state="normal")
@@ -121,9 +122,13 @@ class ExportDialog:
             return
         self.bar["value"] = 0
         self.info.set("")
-        text = (_("Find the original video: {name}", name=self.error) if isinstance(self.error, SourceVideoMissing)
+        text = (_("Find the original video: {name}", name=self.error) if isinstance(self.error, SourceVideoMissingError)
                 else error_text(str(self.error)))
         messagebox.showerror(_("Export files"), text, parent=self.window)
+
+    @property
+    def is_open(self) -> bool:
+        return bool(self.window.winfo_exists())
 
     def close(self) -> None:
         self.stop()
