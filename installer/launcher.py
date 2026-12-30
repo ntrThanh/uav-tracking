@@ -1,0 +1,93 @@
+"""Entry point of the packaged desktop app. Double-click opens the window; there is no console.
+
+--self-test VIDEO runs the real pipeline without a window, once per tracker, and writes a report. It is used to
+check a built package.
+"""
+from __future__ import annotations
+
+import logging
+import multiprocessing
+import sys
+import traceback
+from pathlib import Path
+
+
+def self_test(video: str, report: str) -> int:
+    import tempfile
+    from dataclasses import replace
+
+    from tracking_app.config import CATALOG, DATA_DIR, Settings
+    from tracking_app.engine.models import ModelRegistry
+    from tracking_app.engine.trackers import available_trackers
+    from tracking_app.runner import SessionRunner
+    from tracking_app.storage import SessionStore
+
+    lines, failed = [f"data folder: {DATA_DIR}"], False
+    base = Settings.from_dict({})
+    runs = [replace(base, tracker=name) for name in available_trackers()]
+    runs += [replace(base, vehicle_model=model.model_id, vehicle_classes="car,bus,truck,motor")
+             for model in ModelRegistry.from_json(CATALOG)._models.values()
+             if model.model_id == "visdrone_yolo11m_onnx"]
+    with tempfile.TemporaryDirectory(prefix="kiểm tra ") as folder:
+        store = SessionStore(Path(folder) / "sessions.sqlite3")
+        for settings in runs:
+            runner = SessionRunner(store)
+            session = runner.start("video", video, settings, "self-test")
+            finished = runner.join(300)
+            state = runner.snapshot()
+            tracks = len(store.tracks(session))
+            # The drone model often finds nothing in street video, so only the default model must find vehicles.
+            good = (finished and not state["error"] and state["frames"] > 0
+                    and (tracks > 0 or settings.vehicle_model != base.vehicle_model))
+            failed |= not good
+            lines.append(f"{'OK  ' if good else 'FAIL'} {settings.vehicle_model} + {settings.tracker}: "
+                         f"{state['frames']} frames, {tracks} tracks, {state['error'] or 'no error'}")
+        from tracking_app.counting import CountLine
+        from tracking_app.exports import FORMATS, export_session
+        session = next(row["id"] for row in store.sessions() if store.time_range(row["id"]))
+        store.set_count_line(session, CountLine(0.0, 0.5, 1.0, 0.5))
+        for path in export_session(store, session, Path(folder) / "kết quả", FORMATS):
+            lines.append(f"OK   {path.name}: {path.stat().st_size} bytes")
+    import tkinter
+    root = tkinter.Tk()
+    lines.append(f"OK   Tk {root.tk.call('info', 'patchlevel')}")
+    root.destroy()
+    Path(report).write_text("\n".join(lines) + "\n", encoding="utf-8")
+    return int(failed)
+
+
+def main() -> int:
+    multiprocessing.freeze_support()
+    if len(sys.argv) == 4 and sys.argv[1] == "--self-test":
+        try:
+            return self_test(sys.argv[2], sys.argv[3])
+        except Exception:
+            Path(sys.argv[3]).write_text(traceback.format_exc(), encoding="utf-8")
+            return 1
+    log_path = None
+    try:
+        from tracking_app.config import DATA_DIR
+        DATA_DIR.mkdir(parents=True, exist_ok=True)
+        log_path = DATA_DIR / "app.log"
+        logging.basicConfig(filename=log_path, encoding="utf-8", level=logging.WARNING,
+                            format="%(asctime)s %(levelname)s %(name)s: %(message)s")
+        from tracking_app.ui.desktop import main as run_app
+        run_app()
+        return 0
+    except Exception as exc:
+        logging.exception("The app stopped")
+        try:
+            import tkinter as tk
+            from tkinter import messagebox
+            root = tk.Tk()
+            root.withdraw()
+            messagebox.showerror("Không mở được ứng dụng",
+                                 f"Ứng dụng gặp lỗi và phải dừng:\n{exc}\n\nChi tiết được lưu tại:\n{log_path}")
+            root.destroy()
+        except Exception:
+            pass
+        return 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

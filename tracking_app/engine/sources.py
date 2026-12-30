@@ -73,6 +73,15 @@ class FrameSource:
                 self._fps = value if 1 <= value <= 240 else 25.0
         return self._fps
 
+    @property
+    def frame_count(self) -> int:
+        """Frames in a video file, or 0 when unknown."""
+        if self.kind != "video":
+            return 0
+        if self._capture is None:
+            self._open()
+        return max(0, int(self._capture.get(cv2.CAP_PROP_FRAME_COUNT) or 0))
+
     def __iter__(self) -> Iterator[Frame]:
         if self._closed:
             raise RuntimeError("source is closed")

@@ -5,12 +5,24 @@ import json
 import sqlite3
 from shutil import copy2
 from pathlib import Path
+from typing import Iterator
 
 import cv2
 import numpy as np
 
+from .counting import CountLine
+from .i18n import _, class_label
 
 EVIDENCE_KINDS = ("vehicle", "plate", "trajectory", "speeding")
+
+
+def read_image(path: str | Path) -> np.ndarray | None:
+    """cv2.imread cannot open paths with Vietnamese characters on Windows, so read the bytes first."""
+    try:
+        data = np.fromfile(path, dtype=np.uint8)
+    except OSError:
+        return None
+    return cv2.imdecode(data, cv2.IMREAD_COLOR) if data.size else None
 
 
 class SessionStore:
@@ -50,6 +62,8 @@ class SessionStore:
                 );
                 CREATE INDEX IF NOT EXISTS idx_points_session ON points(session_id, frame_id);
             """)
+            if "source_uri" not in {row["name"] for row in db.execute("PRAGMA table_info(sessions)")}:
+                db.execute("ALTER TABLE sessions ADD COLUMN source_uri TEXT")
 
     def _db(self) -> sqlite3.Connection:
         db = sqlite3.connect(self.path, timeout=10)
@@ -58,10 +72,12 @@ class SessionStore:
         db.execute("PRAGMA synchronous=NORMAL")
         return db
 
-    def start(self, session_id: str, kind: str, label: str, started: str, settings_json: str) -> None:
+    def start(self, session_id: str, kind: str, label: str, started: str, settings_json: str,
+              source_uri: str | None = None) -> None:
+        """source_uri is the video path, needed to export the annotated video. Camera URLs hold passwords: pass None."""
         with self._db() as db:
-            db.execute("INSERT INTO sessions(id,source_kind,source_label,started_at,status,settings_json) VALUES(?,?,?,?,?,?)",
-                       (session_id, kind, label, started, "starting", settings_json))
+            db.execute("INSERT INTO sessions(id,source_kind,source_label,started_at,status,settings_json,source_uri) "
+                       "VALUES(?,?,?,?,?,?,?)", (session_id, kind, label, started, "starting", settings_json, source_uri))
 
     def finish(self, session_id: str, status: str, ended: str, error: str | None = None) -> None:
         with self._db() as db:
@@ -154,6 +170,53 @@ class SessionStore:
             row = db.execute("SELECT settings_json FROM sessions WHERE id=?", (session_id,)).fetchone()
         return json.loads(row["settings_json"]) if row else None
 
+    def session(self, session_id: str) -> dict:
+        with self._db() as db:
+            row = db.execute("SELECT * FROM sessions WHERE id=?", (session_id,)).fetchone()
+        if row is None:
+            raise ValueError("Session not found")
+        return dict(row)
+
+    def count_line(self, session_id: str) -> CountLine | None:
+        return CountLine.from_json((self.session_settings(session_id) or {}).get("count_line", ""))
+
+    def set_count_line(self, session_id: str, line: CountLine | None) -> None:
+        """Counts are always computed from the stored points, so a session can be recounted with another line."""
+        settings = self.session_settings(session_id) or {}
+        settings["count_line"] = line.to_json() if line else ""
+        with self._db() as db:
+            db.execute("UPDATE sessions SET settings_json=? WHERE id=?", (json.dumps(settings), session_id))
+
+    def time_range(self, session_id: str) -> tuple[float, float] | None:
+        """First and last time in the session's own clock, or None without points."""
+        with self._db() as db:
+            row = db.execute("SELECT MIN(video_time), MAX(video_time) FROM points WHERE session_id=?",
+                             (session_id,)).fetchone()
+        return None if row[0] is None else (row[0], row[1])
+
+    def rows(self, session_id: str, by_track: bool = False, chunk: int = 4096) -> Iterator[list[tuple]]:
+        """Chunks of (frame, time, track, x1, y1, x2, y2, class, confidence), so long sessions stay out of memory."""
+        order = "track_id, frame_id" if by_track else "frame_id, track_id"
+        db = self._db()
+        try:
+            cursor = db.cursor()
+            cursor.row_factory = None
+            cursor.execute(f"""SELECT frame_id,video_time,track_id,x1,y1,x2,y2,class_name,confidence
+                FROM points WHERE session_id=? ORDER BY {order}""", (session_id,))
+            while rows := cursor.fetchmany(chunk):
+                yield rows
+        finally:
+            db.close()
+
+    def plates(self, session_id: str) -> dict[int, str]:
+        with self._db() as db:
+            return {row["track_id"]: row["plate"] for row in
+                    db.execute("SELECT track_id,plate FROM plates WHERE session_id=?", (session_id,))}
+
+    def recording_path(self, session_id: str) -> Path:
+        """Annotated video recorded live from a camera, which cannot be read again later."""
+        return self.session_image_path(session_id, "recording").with_suffix(".mp4")
+
     def tracks(self, session_id: str, plate_filter: str = "", speeding_only: bool = False) -> list[dict]:
         query = """SELECT p.track_id, MIN(p.video_time) AS first_time, MAX(p.video_time) AS last_time,
             COUNT(*) AS points, MAX(p.class_name) AS class_name, l.plate, l.confidence AS plate_confidence,
@@ -217,7 +280,7 @@ class SessionStore:
         candidates += [self.path.parent / row["path"] for row in rows]
         for path in candidates:
             if path.is_file():
-                image = cv2.imread(str(path))
+                image = read_image(path)
                 if image is not None:
                     return image, (image.shape[1], image.shape[0])
         width, height = (int(np.ceil(v)) if v else 0 for v in extent)
@@ -232,11 +295,11 @@ class SessionStore:
 
     def export_excel(self, session_id: str, target: Path) -> Path:
         from .excel import write_xlsx
-        summary = [["Track ID", "License plate", "OCR confidence", "Vehicle type", "Start (s)",
-                    "End (s)", "Points", "Speed (km/h)", "Max speed (km/h)", "Speeding",
-                    "Trajectory image", "Vehicle image", "Plate image", "Speeding image"]]
-        violations = [["Track ID", "License plate", "Vehicle type", "Max speed (km/h)", "Limit (km/h)",
-                       "Frame", "Time (s)", "Speeding image", "Plate image"]]
+        summary = [[_("Track ID"), _("License plate"), _("OCR confidence"), _("Vehicle type"), _("Start (s)"),
+                    _("End (s)"), _("Points"), _("Speed (km/h)"), _("Max speed (km/h)"), _("Speeding"),
+                    _("Trajectory image"), _("Vehicle image"), _("Plate image"), _("Speeding image")]]
+        violations = [[_("Track ID"), _("License plate"), _("Vehicle type"), _("Max speed (km/h)"), _("Limit (km/h)"),
+                       _("Frame"), _("Time (s)"), _("Speeding image"), _("Plate image")]]
         tracks = self.tracks(session_id)
         evidence_target = target.with_name(f"{target.stem}_evidence")
         for item in tracks:
@@ -252,30 +315,43 @@ class SessionStore:
                 else:
                     image_paths.append(None)
             speed = lambda value: round(value, 1) if value is not None else None  # noqa: E731
-            summary.append([item["track_id"], item["plate"], item["plate_confidence"], item["class_name"],
+            summary.append([item["track_id"], item["plate"], item["plate_confidence"], class_label(item["class_name"]),
                             item["first_time"], item["last_time"], item["points"],
                             speed(item["speed_kmh"]), speed(item["max_speed_kmh"]),
-                            "Yes" if item["speeding"] else None, *image_paths])
+                            _("Yes") if item["speeding"] else None, *image_paths])
             if item["speeding"]:
                 record = images.get("speeding", {})
-                violations.append([item["track_id"], item["plate"], item["class_name"],
+                violations.append([item["track_id"], item["plate"], class_label(item["class_name"]),
                                    speed(item["max_speed_kmh"]), item["limit_kmh"], record.get("frame_id"),
                                    record.get("video_time"), image_paths[3], image_paths[2]])
-        detail = [["Track ID", "License plate", "Frame", "Time (s)", "X", "Y", "X1", "Y1", "X2", "Y2", "Vehicle type", "Confidence"]]
+        detail = [[_("Track ID"), _("License plate"), _("Frame"), _("Time (s)"), "X", "Y", "X1", "Y1", "X2", "Y2", _("Vehicle type"), _("Confidence")]]
         for item in tracks:
             for point in self.points(session_id, item["track_id"]):
                 detail.append([item["track_id"], item["plate"], point["frame_id"], point["video_time"],
                                point["x"], point["y"], point["x1"], point["y1"], point["x2"], point["y2"],
-                               point["class_name"], point["confidence"]])
-        heatmaps = self._heatmap_sheet(session_id, target, evidence_target) if tracks else [["No trajectory points"]]
-        return write_xlsx(target, [("Vehicles", summary), ("Speeding", violations), ("Trajectory", detail),
-                                   ("Heatmap", heatmaps)])
+                               class_label(point["class_name"]), point["confidence"]])
+        heatmaps = self._heatmap_sheet(session_id, target, evidence_target) if tracks else [[_("No trajectory points")]]
+        return write_xlsx(target, [(_("Vehicles"), summary), (_("Speeding"), violations), (_("Trajectory"), detail),
+                                   (_("Heatmap"), heatmaps), (_("Flow"), self._flow_sheet(session_id))])
+
+    def _flow_sheet(self, session_id: str) -> list[list]:
+        from .counting import native_error
+        from .exports import flow
+        if native_error():
+            return [[native_error()]]
+        summary = flow(self, session_id)
+        counts = lambda cell: [cell[0], cell[1], cell[2]] if summary.line else [cell[0]]  # noqa: E731
+        names = [_("Vehicles"), _("Direction 1"), _("Direction 2")][:3 if summary.line else 1]
+        rows: list[list] = [[_("Vehicle type"), *names]]
+        rows += [[class_label(name), *counts(cell)] for name, *cell in summary.totals]
+        rows += [[_("Total"), *counts(summary.total)], [], [_("Time (s)"), *names]]
+        return rows + [[start, *counts(cell)] for start, cell in summary.bins]
 
     def _heatmap_sheet(self, session_id: str, target: Path, folder: Path) -> list[list]:
         """One image per analysis mode next to the workbook, and each map summed over a coarse
         grid of the frame so zones can be compared or charted in the spreadsheet."""
         from .heatmap import MODE_LABELS, MODES, HeatmapOptions, zone_table
-        rows: list[list] = [["Mode", "Unit", "Tracks", "Points", "Total", "Peak X", "Peak Y", "Image"]]
+        rows: list[list] = [[_("Mode"), _("Unit"), _("Tracks"), _("Points"), _("Total"), _("Peak X"), _("Peak Y"), _("Image")]]
         tables = []
         folder.mkdir(parents=True, exist_ok=True)
         for mode in MODES:
@@ -287,10 +363,10 @@ class SessionStore:
             stats = result.stats
             peak = stats.get("peak_xy", (None, None))
             total = round(stats["total"], 1) if "total" in stats else None
-            rows.append([MODE_LABELS[mode], stats["unit"], stats["tracks"], stats["points"], total,
+            rows.append([_(MODE_LABELS[mode]), _(stats["unit"]), stats["tracks"], stats["points"], total,
                          peak[0], peak[1], str(destination.relative_to(target.parent)) if ok else None])
             tables.append((mode, zone_table(result)))
         for mode, table in tables:
-            unit = "max vehicles in zone" if mode == "flow" else "vehicle-seconds in zone"
-            rows += [[], [f"{MODE_LABELS[mode]}: {unit}"], *table]
+            unit = _("max vehicles in zone") if mode == "flow" else _("vehicle-seconds in zone")
+            rows += [[], [f"{_(MODE_LABELS[mode])}: {unit}"], *table]
         return rows

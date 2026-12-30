@@ -7,28 +7,22 @@ from tkinter import ttk
 import cv2
 from PIL import Image, ImageTk
 
+from tracking_app.i18n import _
 from tracking_app.ocr.preprocess import PreprocessStage
 
 
 def show_plate_preprocessing(root: tk.Tk, stages: list[PreprocessStage],
                              track_id: int, evidence: dict) -> tk.Toplevel:
     window = tk.Toplevel(root)
-    window.title(f"Plate preprocessing — track #{track_id}")
+    window.title(_("Plate image steps"))
     window.geometry("900x680")
     window.minsize(560, 400)
     window.transient(root)
 
     heading = ttk.Frame(window, padding=(20, 16))
     heading.pack(fill="x")
-    ttk.Label(heading, text=f"Plate preprocessing — track #{track_id}",
+    ttk.Label(heading, text=f"{_('Plate image steps')} #{track_id}",
               style="Section.TLabel").pack(anchor="w")
-    ttk.Label(heading, text=f"Frame {evidence['frame_id']}  |  {evidence['video_time']:.1f} s",
-              style="Muted.TLabel").pack(anchor="w", pady=(5, 0))
-    ttk.Label(heading, text="Recreated from the saved plate JPEG with this session's OCR settings.",
-              style="Muted.TLabel").pack(anchor="w", pady=(5, 0))
-    if any(stage.ocr_attempt == 2 for stage in stages):
-        ttk.Label(heading, text="OCR input 2 is tried only if input 1 returns no plate.",
-                  style="Muted.TLabel").pack(anchor="w", pady=(5, 0))
 
     body = ttk.Frame(window)
     body.pack(fill="both", expand=True, padx=20, pady=(0, 20))
@@ -51,9 +45,9 @@ def show_plate_preprocessing(root: tk.Tk, stages: list[PreprocessStage],
     for index, stage in enumerate(stages):
         card = tk.Frame(cards, bg="white", padx=12, pady=12)
         card.grid(row=index // 2, column=index % 2, sticky="nsew", padx=6, pady=6)
-        title = stage.label
+        title = _(stage.label)
         if stage.ocr_attempt is not None:
-            title += f"  ·  OCR input {stage.ocr_attempt}"
+            title += f"  ({_('read {n}', n=stage.ocr_attempt)})"
         ttk.Label(card, text=title, style="Section.TLabel").pack(fill="x")
         image = (Image.fromarray(stage.image) if stage.image.ndim == 2 else
                  Image.fromarray(cv2.cvtColor(stage.image, cv2.COLOR_BGR2RGB)))

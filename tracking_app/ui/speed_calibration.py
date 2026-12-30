@@ -9,6 +9,7 @@ import cv2
 import numpy as np
 from PIL import Image, ImageTk
 
+from tracking_app.i18n import _, error_text
 from tracking_app.engine.sources import open_rtsp_capture
 from tracking_app.speed import SpeedCalibration
 
@@ -59,7 +60,7 @@ class SpeedCalibrationDialog:
     """Point order: 1 -> 2 spans the road width, 2 -> 3 runs along the direction of travel."""
 
     def __init__(self, root: tk.Tk, image: np.ndarray, current: str,
-                 on_save: Callable[[SpeedCalibration], None],
+                 on_save: Callable[[SpeedCalibration | None], None],
                  source: tuple[str, str] | None = None) -> None:
         self.image = image
         self.on_save = on_save
@@ -79,31 +80,25 @@ class SpeedCalibrationDialog:
                 pass
 
         self.window = tk.Toplevel(root)
-        self.window.title("Speed calibration")
-        self.window.geometry("1180x820")
+        self.window.title(_("Measure speed"))
+        self.window.geometry(f"{min(1180, root.winfo_screenwidth() - 80)}x{min(820, root.winfo_screenheight() - 120)}")
         self.window.minsize(760, 560)
         self.window.transient(root)
         heading = ttk.Frame(self.window, padding=(20, 16, 20, 8))
         heading.pack(fill="x")
-        ttk.Label(heading, text="Speed calibration", style="Section.TLabel").pack(anchor="w")
-        for line in ("Click the 4 corners of a rectangle on the road surface, in order around it: "
-                     "1 → 2 across the road, 2 → 3 along the direction of travel.",
-                     "Use markings whose real size you know: lane width, stop lines, dashed lane lines, crosswalks. "
-                     "Speeds are measured only while a vehicle's bottom edge is inside this area.",
-                     "Right-click removes the last point. Check the top view: markings should look straight "
-                     "and keep their real proportions."):
-            ttk.Label(heading, text=line, style="Muted.TLabel", wraplength=1100).pack(anchor="w", pady=(4, 0))
+        ttk.Label(heading, text=_("Click 4 road corners in order. Side 1-2 crosses the road."),
+                  style="Section.TLabel").pack(anchor="w")
 
         form = ttk.Frame(self.window, padding=(20, 4))
         form.pack(fill="x")
-        ttk.Label(form, text="Width 1 → 2 (m)").pack(side="left")
+        ttk.Label(form, text=_("Width 1-2 (m)")).pack(side="left")
         ttk.Entry(form, textvariable=self.width_m, width=8).pack(side="left", padx=(8, 18))
-        ttk.Label(form, text="Length 2 → 3 (m)").pack(side="left")
+        ttk.Label(form, text=_("Length 2-3 (m)")).pack(side="left")
         ttk.Entry(form, textvariable=self.length_m, width=8).pack(side="left", padx=(8, 18))
-        ttk.Button(form, text="Clear points", command=self._clear).pack(side="left")
-        ttk.Button(form, text="Top view", command=self._top_view).pack(side="left", padx=(8, 0))
-        ttk.Button(form, text="Save", style="Primary.TButton", command=self._save).pack(side="right")
-        ttk.Button(form, text="Cancel", command=self.window.destroy).pack(side="right", padx=(0, 8))
+        ttk.Button(form, text=_("Clear"), command=self._clear).pack(side="left")
+        ttk.Button(form, text=_("Top view"), command=self._top_view).pack(side="left", padx=(8, 0))
+        ttk.Button(form, text=_("Save"), style="Primary.TButton", command=self._save).pack(side="right")
+        ttk.Button(form, text=_("Turn off"), command=self._turn_off).pack(side="right", padx=(0, 8))
         self._build_frame_picker()
 
         self.canvas = tk.Canvas(self.window, bg="#101C18", highlightthickness=0, cursor="crosshair")
@@ -124,23 +119,20 @@ class SpeedCalibrationDialog:
         row = ttk.Frame(self.window, padding=(20, 6, 20, 0))
         row.pack(fill="x")
         if kind != "video":
-            ttk.Button(row, text="Grab new frame", command=lambda: self._load_frame(0.0)).pack(side="left")
-            ttk.Label(row, text="Take a fresh frame, e.g. when the road is empty and markings are visible.",
-                      style="Muted.TLabel").pack(side="left", padx=(10, 0))
+            ttk.Button(row, text=_("New picture"), command=lambda: self._load_frame(0.0)).pack(side="left")
             return
         duration = video_duration(uri)
         if duration <= 0:
             return
         self.frame_time = tk.DoubleVar(value=min(1.0, duration))
         self.frame_label = tk.StringVar()
-        ttk.Label(row, text="Frame at").pack(side="left")
-        ttk.Button(row, text="◀ 1 s", width=6,
+        ttk.Button(row, text="- 1 s", width=6,
                    command=lambda: self._step_frame(-1.0, duration)).pack(side="left", padx=(8, 4))
         scale = ttk.Scale(row, from_=0.0, to=duration, variable=self.frame_time,
                           command=lambda _v: self._update_frame_label(duration))
         scale.pack(side="left", fill="x", expand=True, padx=4)
         scale.bind("<ButtonRelease-1>", lambda _e: self._load_frame(self.frame_time.get()))
-        ttk.Button(row, text="1 s ▶", width=6,
+        ttk.Button(row, text="+ 1 s", width=6,
                    command=lambda: self._step_frame(1.0, duration)).pack(side="left", padx=(4, 8))
         ttk.Label(row, textvariable=self.frame_label, width=16).pack(side="left")
         self._update_frame_label(duration)
@@ -158,7 +150,7 @@ class SpeedCalibrationDialog:
         try:
             image = grab_frame(kind, uri, seconds)
         except Exception as exc:
-            messagebox.showerror("Speed calibration", str(exc), parent=self.window)
+            messagebox.showerror(_("Measure speed"), error_text(str(exc)), parent=self.window)
             return
         # Points are pixels, so they stay valid on another frame of the same size.
         if image.shape[:2] != self.image.shape[:2]:
@@ -222,7 +214,7 @@ class SpeedCalibrationDialog:
         try:
             calibration = self._calibration()
         except ValueError as exc:
-            messagebox.showerror("Speed calibration", str(exc), parent=self.window)
+            messagebox.showerror(_("Measure speed"), error_text(str(exc)), parent=self.window)
             return
         # Rectify the zone plus a margin at 40 px per meter, so markings can be checked by eye.
         margin, ppm = 2.0, 40.0
@@ -234,16 +226,19 @@ class SpeedCalibrationDialog:
         corners = (np.array([[0, 0], [w, 0], [w, l], [0, l]]) + margin) * scale
         cv2.polylines(top, [corners.astype(np.int32)], True, (63, 210, 255), 2, cv2.LINE_AA)
         window = tk.Toplevel(self.window)
-        window.title(f"Top view — {w:g} m × {l:g} m")
+        window.title(_("Top view"))
         self._top_photo = ImageTk.PhotoImage(Image.fromarray(cv2.cvtColor(top, cv2.COLOR_BGR2RGB)), master=window)
         tk.Label(window, image=self._top_photo).pack(padx=10, pady=10)
-        ttk.Label(window, text="Yellow outline: the measurement zone, with 2 m of road around it. Lane lines "
-                               "should look parallel and keep their real spacing.",
+        ttk.Label(window, text=_("Lane lines should look parallel"),
                   style="Muted.TLabel").pack(pady=(0, 10))
+
+    def _turn_off(self) -> None:
+        self.on_save(None)
+        self.window.destroy()
 
     def _save(self) -> None:
         try:
             self.on_save(self._calibration())
             self.window.destroy()
         except ValueError as exc:
-            messagebox.showerror("Speed calibration", str(exc), parent=self.window)
+            messagebox.showerror(_("Measure speed"), error_text(str(exc)), parent=self.window)

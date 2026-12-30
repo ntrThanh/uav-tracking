@@ -1,12 +1,32 @@
 # Vehicle Tracking desktop app
 
-This Python app opens a desktop window with Tkinter. Select a local video, enter an RTSP URL, or select a USB camera index. Choose the models, tracker, and thresholds, then click **Start AI**. A video session ends when the file ends; RTSP and USB sessions continue until you click **Stop**. Only one session runs at a time. The app stores license plates and image coordinates by track ID. You can search tracks, view trajectories, and export a session to Excel.
+This Python app opens a desktop window with Tkinter. Select a local video, enter an RTSP URL, or select a USB camera index. Choose the models, tracker, and thresholds, then click **Start**. A video session ends when the file ends; RTSP and USB sessions continue until you click **Stop**. Only one session runs at a time. The app stores license plates and image coordinates by track ID. You can search tracks, view trajectories, and export a session to Excel.
 
-The sidebar has three pages: **Live monitor** for source selection and video preview, **Session history** for searching vehicles and plates, viewing trajectories, and exporting Excel, and **Model settings** for selecting backends, models, trackers, and thresholds. Every settings card has **Save** and **Reset defaults** controls. **Save** persists only that card's fields; edits in other cards remain unsaved. **Reset defaults** changes only that card's visible fields, and you can click **Save** to persist the defaults. **Start AI** uses and saves all currently visible settings.
+The window is in Vietnamese or English; switch at the bottom left. It has three pages.
 
-**Live monitor** shows processing FPS, average inference time per processed frame, and cumulative inference time for the current session. Click **Show details** to open the inference breakdown over the video, and **Hide details** to close it. The breakdown lists vehicle detection, tracking, plate detection, OCR, speed estimation (when calibrated), and remaining pipeline work, with time spent on the last frame, average time per call, and call count. OCR can run more than once per frame, while plate detection and OCR run only when needed. FPS includes frame processing and preview work; inference time measures the pipeline only. The values remain visible when a video finishes and reset when a new session starts.
+- **Analyze**: press the three numbered buttons. **1. Choose video** (or type an RTSP address or USB camera number), **2. Draw line** (optional: drag across the road to count vehicles in both directions), **3. Start**. The page shows the vehicle count, the count per direction, progress and processing speed. **Details** lists the time spent in each step.
+- **Results**: **Traffic flow** shows totals, a chart over time and a table per vehicle type. **Edit line** recounts a finished session with another line, without running the video again. **Vehicle list** shows plates, paths and snapshots. **Heatmap** and **Export files** are on the right.
+- **Settings**: scene (street camera or drone), processing (**Fast** reads every 3rd frame, **Thorough** every frame) and speed limit. **Show advanced** opens every model, tracker and threshold. Each card has its own **Save** and **Defaults**.
 
-Selecting a track in **Session history** shows its trajectory drawn on the last frame where that vehicle was seen, plus a vehicle snapshot and a plate snapshot when the plate detector found one. The trajectory image marks the starting point, ending point, and final vehicle box in original-frame coordinates. Evidence is saved as JPEG files under `outputs/tracking_app/evidence/<session_id>/`. Plate images are retained even when OCR cannot read the text. Excel export copies the trajectory and crop images into a folder beside the workbook and lists their relative paths in the Vehicles sheet. Sessions recorded before evidence capture was added have no snapshots; run the source again to capture them.
+Selecting a track in **Results** shows its trajectory drawn on the last frame where that vehicle was seen, plus a vehicle snapshot and a plate snapshot when the plate detector found one. The trajectory image marks the starting point, ending point, and final vehicle box in original-frame coordinates. Evidence is saved as JPEG files under `outputs/tracking_app/evidence/<session_id>/`. Plate images are retained even when OCR cannot read the text. Excel export copies the trajectory and crop images into a folder beside the workbook and lists their relative paths in the Vehicles sheet. Sessions recorded before evidence capture was added have no snapshots; run the source again to capture them.
+
+## Counting and exports
+
+A vehicle is counted when the bottom center of its box passes through the drawn line and gets clear of it, at most once per direction. Direction 1 leads to the side marked `1` on the video. Counting assumes a camera that does not move. If a track is lost near the line and gets a new ID, that crossing can be missed.
+
+**Export files** creates a new folder with any of these files:
+
+| File | Content |
+|---|---|
+| `video.mp4` | The original video with boxes, plates, trails, the line and running counts (H.264, no sound) |
+| `report.xlsx` | Vehicles, speeding, trajectories, heatmaps and flow, in the current language |
+| `flow.csv` | `time_s,class,vehicles,direction_1,direction_2,total_1,total_2`, one row per second and class |
+| `tracks.json` | Video information, crossings, and per track: class, plate, frames, boxes `[x,y,w,h]`, box centers |
+| `tracks_mot.txt` | MOTChallenge: `frame,id,x,y,w,h,conf,class,-1,-1`; frames start at 1, class is the model's class number |
+
+Video files are read again to draw `video.mp4`, so keep the original; if it moved, the app asks for it. Camera sessions cannot be read again: they are recorded while running when **Record video** is on, until less than 1 GB of disk space is left.
+
+Counting, flow statistics, CSV, MOT, JSON and MP4 encoding are written in Rust (`tracking_app/native`). Rows are streamed, so memory does not grow with the session length. Model inference stays in ONNX Runtime, which is native code already.
 
 ## Install and run
 
@@ -14,8 +34,11 @@ Use a Python installation with Tkinter. From the project root:
 
 ```bash
 python -m pip install -r tracking_app/requirements.txt
+python -m tracking_app.build_native
 ./run_app.sh
 ```
+
+`build_native` compiles the Rust module and needs [Rust](https://rustup.rs) and a C++ compiler; install NASM too for faster MP4 encoding. `run_app.sh` runs it when the module is missing and Rust is installed. Without the module the app still tracks vehicles, but cannot count or export. The packaged app already contains it.
 
 `run_app.sh` checks dependencies and model files, then opens the window. On this machine it uses `.venv-tracking`; choose another Python with `TRACKING_PYTHON=/path/to/python ./run_app.sh`. You can run the preflight check alone with `python -m tracking_app.check`.
 
@@ -25,7 +48,15 @@ Videos are read directly from the selected file path. RTSP sources use `rtsp://.
 
 The model list comes from `tracking_app/models.json`; tracking algorithms and YAML configurations live in `tracking_app/engine/trackers`. The app catalog accepts ONNX Runtime models that follow the output contract in `tracking_app/engine/detectors.py`. Vehicle models use the `object_detection` task; plate models use `license_plate_detection`. The default vehicle model is YOLO11n COCO for street cameras. YOLO11m VisDrone is available for drone videos. Vehicle classes, separate vehicle and plate confidence/IoU thresholds, tracker, OCR, frame stride, plate detection interval, and preview width are configurable in the window. Input dimensions come from the exported ONNX model and its catalog metadata.
 
-Three YOLO models have been exported to ONNX: `yolo11n.onnx`, `best_yolo11m.onnx`, and `plate_yolo11s.onnx`. These large artifacts are excluded by `.gitignore`. To export them again from `.pt` checkpoints on another machine:
+Three YOLO models have been exported to ONNX: `yolo11n.onnx`, `best_yolo11m.onnx`, and `plate_yolo11s.onnx`. These large artifacts are excluded by `.gitignore` and published in the [`models-v1` release](https://github.com/ntrThanh/uav-tracking/releases/tag/models-v1). Download them from the repository root (in Windows PowerShell, use `curl.exe`):
+
+```bash
+curl -fL --create-dirs -o tracking_app/models/vehicle/yolo11n.onnx https://github.com/ntrThanh/uav-tracking/releases/download/models-v1/yolo11n.onnx
+curl -fL --create-dirs -o tracking_app/models/vehicle/best_yolo11m.onnx https://github.com/ntrThanh/uav-tracking/releases/download/models-v1/best_yolo11m.onnx
+curl -fL --create-dirs -o tracking_app/models/plate/plate_yolo11s.onnx https://github.com/ntrThanh/uav-tracking/releases/download/models-v1/plate_yolo11s.onnx
+```
+
+To export them again instead, if you have the `.pt` checkpoints:
 
 ```bash
 python -m pip install -r tracking_app/requirements-export.txt
@@ -33,6 +64,20 @@ python -m tracking_app.export_onnx
 ```
 
 Exporting requires a compatible PyTorch installation. The research project's RF-DETR and Faster R-CNN checkpoints have not been converted to ONNX and are not in the app catalog.
+
+DeepSORT and BoT-SORT use the OSNet appearance model `tracking_app/models/reid/osnet_x0_25_msmt17.onnx`, which is included in the repository. They run on ONNX Runtime and do not need PyTorch.
+
+## Double-click package
+
+`installer/` builds a folder that contains Python, all libraries and all models, so users do not install anything or type commands. In a clean environment, with the models downloaded:
+
+```bash
+python -m pip install -r installer/requirements.txt
+python -m tracking_app.build_native
+python installer/build.py
+```
+
+The result is `dist/GiamSatGiaoThong-Linux.tar.gz` or `dist/GiamSatGiaoThong-Windows.zip`. A package only runs on the system it was built on; a Linux package needs a distribution at least as new as the build machine. The `Package desktop app` workflow in GitHub Actions builds and tests both. The packaged app stores results, settings and `app.log` in `%LOCALAPPDATA%\GiamSatGiaoThong` on Windows and `~/.local/share/GiamSatGiaoThong` on Linux. To check a built package, run `GiamSatGiaoThong --self-test VIDEO REPORT.txt`.
 
 ## Modules and replacement points
 
@@ -68,7 +113,7 @@ Custom pipelines can provide a plate bounding box in `PlateRead.bbox` to enable 
 
 The default OCR backend runs two locally exported PaddleOCR models directly with ONNX Runtime: `tracking_app/models/ocr/PP-OCRv5_mobile_det/inference.onnx` and `tracking_app/models/ocr/latin_PP-OCRv5_mobile_rec/inference.onnx`. Each directory also contains `inference.yml`. This backend does not download models or require the PaddleOCR package. To use the official PaddleOCR package instead, install `tracking_app/requirements-paddle-sdk.txt` and select `paddleocr_onnx` in the app. Both models were tested with PaddleOCR and ONNX Runtime on `server22`. The YOLO plate model finds plate regions; the OCR models locate and read text in those regions. Selecting the `none` OCR backend leaves the plate text empty. Excel export uses Python's standard library. See the [PaddleOCR ONNX Runtime documentation](https://www.paddleocr.ai/latest/en/version3.x/pipeline_usage/OCR.html).
 
-OCR preprocessing is configurable in **Model settings**. The default resizes plate crops by 2x before OCR; `auto` tries that image first and retries with CLAHE contrast enhancement only if the first pass fails. Resize factor, contrast mode, CLAHE limit, sharpen strength, and the direct ONNX text detection thresholds are editable. A larger resize factor can improve tiny plates but costs more inference time. After changing settings, select a track with a saved plate image in **Session history** and click **Retry selected OCR** to apply the current settings without rerunning the video. This action replaces that track's previous OCR text if a new result is found.
+OCR preprocessing is configurable in **Settings**. The default resizes plate crops by 3x before OCR; `auto` tries that image first and retries with CLAHE contrast enhancement only if the first pass fails. Resize factor, contrast mode, CLAHE limit, sharpen strength, and the direct ONNX text detection thresholds are editable. A larger resize factor can improve tiny plates but costs more inference time. After changing settings, select a track with a saved plate image in **Results** and click **Read plate again** to apply the current settings without rerunning the video. This action replaces that track's previous OCR text if a new result is found.
 
 ## Performance and accuracy settings
 
@@ -80,15 +125,15 @@ Plate detection runs a model on each tracked vehicle, so it is the most expensiv
 
 The vehicle confidence threshold defaults to 0.1 so ByteTrack, BoT-SORT and OC-SORT can use low-score boxes to keep occluded vehicles; a new track still needs the **Tracker threshold**. Vehicle models use class-agnostic NMS (`agnostic_nms` in `models.json`), so one vehicle scored as both car and truck yields one box, and unselected classes are removed before NMS. **Tracker frame rate** 0 uses the source FPS divided by the frame stride.
 
-Plate crops are enlarged by **Plate crop margin** on each side before OCR, so characters at the border are not cut off. With **Plate format correction** set to `vn`, OCR text is repaired by position for Vietnamese plates (for example `O` becomes `0` in the province code and `8` becomes `B` in the series). A read that still does not match the plate syntax makes the app try the next preprocessing variant, and is kept at half confidence only when no variant gives a valid plate. Text boxes on two-line plates are read line by line, then left to right.
+Plate crops are enlarged by **Plate crop margin** on each side before OCR, so characters at the border are not cut off. With **Plate format correction** set to `vn`, OCR text is repaired by position for Vietnamese plates (for example `O` becomes `0` in the province code and `8` becomes `B` in the series). The rule knows the layouts of cars, motorbikes (`29-K6`, `29-AB`), special series (`LD`, `KT`, ...), electric motorbikes and tractors (`MĐ1`-`MĐ9`, `MK1`-`MK9`), foreign plates (`80-441-NG-02`) and army plates (`TM 12-34`), and the province codes in use. Đ is written as D. A read that still does not match the plate syntax makes the app try the next preprocessing variant, and is kept at half confidence only when no variant gives a valid plate. Each text line gets a tilted box that follows it and is turned level before reading, as in PaddleOCR, so tilted plates can be read. Two-line plates are read top line first, also when tilted.
 
 ## Speed estimation and speeding capture
 
-Speed estimation is off until you calibrate it. Select a source on **Live monitor** and click **Calibrate speed**. The dialog shows a frame from the source; click the 4 corners of a rectangle on the road in order around it, so that point 1 → 2 crosses the road and point 2 → 3 runs along the direction of travel, then enter the real width and length in meters. Use markings whose size you know: lane width, stop lines, dashed lane lines, or crosswalks. **Top view** shows the zone rectified to a bird's-eye view; lane lines should look parallel and keep their real spacing. **Save** stores the calibration in the **Speed estimation** settings card, which also holds the speed limit. Clear the calibration field there to turn speed estimation off. The calibration also stores the size of the frame it was drawn on; a session whose source has a different resolution runs without speed estimation and shows a warning. Calibrations saved before this check still apply, with a warning that they cannot be verified.
+Speed estimation is off until you calibrate it. Select a source on **Analyze** and click **Speed: off**. The dialog shows a frame from the source; click the 4 corners of a rectangle on the road in order around it, so that point 1 → 2 crosses the road and point 2 → 3 runs along the direction of travel, then enter the real width and length in meters. Use markings whose size you know: lane width, stop lines, dashed lane lines, or crosswalks. **Top view** shows the zone rectified to a bird's-eye view; lane lines should look parallel and keep their real spacing. **Save** stores the calibration in the **Speed estimation** settings card, which also holds the speed limit. Clear the calibration field there to turn speed estimation off. The calibration also stores the size of the frame it was drawn on; a session whose source has a different resolution runs without speed estimation and shows a warning. Calibrations saved before this check still apply, with a warning that they cannot be verified.
 
 The calibration is a homography from the image to the road plane. A vehicle is measured while the bottom center of its box, where it touches the road, is inside the calibrated rectangle. Its speed is the slope of a least-squares fit through all its positions in meters inside the zone, which is the mean speed through the zone. A longer zone gives a longer baseline and a more reliable speed. Before it flags a vehicle the app needs at least 0.4 s and 6 positions inside the zone; 0.4 s is about 6 m at 50 km/h, but 6 positions take 6 × stride / FPS seconds (0.24 s at 25 FPS with stride 1, 0.72 s with stride 3), so the zone length needed depends on the frame stride and source FPS. Use a zone of 10 m or more along the road when possible. A jump faster than 250 km/h is treated as a tracking error and restarts the measurement.
 
-When a vehicle's speed exceeds the limit, the app saves a full-frame snapshot once per track: the zone in yellow, the vehicle in red with its track ID, plate (if already read) and speed, and the limit and video time. The live preview shows each measured speed and marks speeding vehicles in red. In **Session history**, the table has a **Max speed** column, **Speeding only** filters the list, and the **Speeding snapshot** panel opens the full image when clicked. Excel export adds speed columns to the Vehicles sheet and a Speeding sheet that lists each violation with its snapshot and plate image.
+When a vehicle's speed exceeds the limit, the app saves a full-frame snapshot once per track: the zone in yellow, the vehicle in red with its track ID, plate (if already read) and speed, and the limit and video time. The live preview shows each measured speed and marks speeding vehicles in red. In **Results**, the table has a **Max speed** column, **Speeding only** filters the list, and the **Speeding snapshot** panel opens the full image when clicked. Excel export adds speed columns to the Vehicles sheet and a Speeding sheet that lists each violation with its snapshot and plate image.
 
 Speed accuracy depends on the calibration. An error of 10% in the entered distances gives a 10% error in speed. Boxes of tall vehicles seen at an angle place the contact point slightly off the road, and the homography is valid only for a flat road. Check the calibration against a vehicle driven at a known speed before using the values for enforcement.
 
@@ -96,7 +141,7 @@ Trajectories use the bottom center of each detection box, measured in pixels in 
 
 ## Traffic heatmaps
 
-Click **Heatmap** on **Session history** to analyze where vehicles were in the selected session. The maps are computed from the trajectory points stored in SQLite, so sessions recorded before this feature can be analyzed too, and nothing extra runs during inference. Each point is a vehicle's road contact point (bottom center of its box).
+Click **Heatmap** on **Results** to analyze where vehicles were in the selected session. The maps are computed from the trajectory points stored in SQLite, so sessions recorded before this feature can be analyzed too, and nothing extra runs during inference. Each point is a vehicle's road contact point (bottom center of its box).
 
 | Analysis | What each place shows | Typical use |
 |---|---|---|
