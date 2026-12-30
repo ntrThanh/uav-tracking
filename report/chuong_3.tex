@@ -95,7 +95,7 @@ Việc giải mã, suy luận, ghi ảnh minh chứng và hiển thị giao di�
 
 Ứng dụng cung cấp hai mô hình phát hiện phương tiện tương ứng với hai loại cảnh quay. YOLO11n với trọng số COCO là mặc định cho camera giao thông, với năm lớp xe đạp, ô tô, xe máy, xe buýt và xe tải; YOLO11m tinh chỉnh trên VisDrone được dùng cho video quay từ UAV. Lựa chọn này dựa trên kết quả ở mục~\ref{sec:camera-duong-pho}, trong đó trọng số tinh chỉnh trên VisDrone cho kết quả thấp hơn trọng số COCO trên camera giao thông. RF-DETR-M và Faster R-CNN được đánh giá ở Chương~\ref{chap:thuc-nghiem} nhưng chưa được tích hợp vào ứng dụng. NMS được thực hiện không phân biệt lớp với ngưỡng IoU 0,6, nên một phương tiện được dự đoán đồng thời là ô tô và xe tải chỉ giữ lại một hộp.
 
-ByteTrack là thuật toán theo vết mặc định, phù hợp với kết quả so sánh ở mục~\ref{sec:e4}. Ngưỡng tin cậy của phương tiện được đặt ở 0,1 để giữ các hộp điểm thấp cho tầng ghép thứ hai; ngưỡng cao của bộ theo vết là 0,35. Người dùng có thể chuyển sang SORT, DeepSORT, OC-SORT hoặc BoT-SORT trong phần cài đặt nâng cao.
+ByteTrack là thuật toán theo vết mặc định. Theo kết quả ở mục~\ref{sec:e4}, thuật toán này nhanh nhất và theo vết xe máy tốt hơn OC-SORT khi dùng với YOLO11m, dù HOTA gộp thấp hơn 0,95 điểm. Ngưỡng tin cậy của phương tiện được đặt ở 0,1 để giữ các hộp điểm thấp cho tầng ghép thứ hai; ngưỡng cao của bộ theo vết là 0,35. Người dùng có thể chuyển sang SORT, DeepSORT, OC-SORT hoặc BoT-SORT trong phần cài đặt nâng cao.
 
 \section{Phát hiện và nhận dạng biển số}
 \label{sec:app-bien-so}
@@ -244,4 +244,4 @@ Hai cặp quỹ đạo có cùng biển số, tương ứng với hai xe bị t�
 
 Ứng dụng được kiểm thử tự động theo từng nhóm chức năng: phát hiện và theo vết, sửa và tổng hợp biển số, đếm xe qua vạch, ước lượng tốc độ trên quỹ đạo mô phỏng, bản đồ nhiệt, lưu trữ và xuất dữ liệu. Bản đóng gói cho Windows và Linux được kiểm tra bằng cách chạy trọn một phiên trên video ngắn. Các phép kiểm thử này xác nhận tính nhất quán của chương trình, không thay thế việc đánh giá độ chính xác trên video thực tế.
 
-Trong phạm vi hiện tại, bước tìm và bước đọc biển số đã được đánh giá trên ảnh tĩnh ở mục~\ref{sec:kq-bien-so}, chưa được đánh giá trên video; độ chính xác đếm xe và sai số tốc độ chưa được đánh giá trên dữ liệu có nhãn. Thông lượng mới được đo trên một video và một máy tính; ứng dụng chưa được kiểm chứng với các phiên kéo dài nhiều giờ trên camera thực. Các nội dung này cùng chức năng phát hiện vượt đèn đỏ thuộc hướng phát triển.
+Trong phạm vi hiện tại, bước tìm và bước đọc biển số đã được đánh giá trên ảnh tĩnh ở mục~\ref{sec:e5}, chưa được đánh giá trên video; độ chính xác đếm xe và sai số tốc độ chưa được đánh giá trên dữ liệu có nhãn. Thông lượng mới được đo trên một video và một máy tính; ứng dụng chưa được kiểm chứng với các phiên kéo dài nhiều giờ trên camera thực. Các nội dung này cùng chức năng phát hiện vượt đèn đỏ thuộc hướng phát triển.

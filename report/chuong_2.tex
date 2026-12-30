@@ -23,7 +23,7 @@ Thực nghiệm gồm năm kịch bản trong Bảng~\ref{tab:kich-ban}: ba kị
     E1 & 200 đoạn video camera giao thông & Ba detector COCO + ByteTrack & Đánh giá cơ sở trên dữ liệu tự xây dựng\\
     E2 & VisDrone DET/MOT & Ba detector tinh chỉnh + ByteTrack & Khảo sát khả năng thích nghi trên miền UAV\\
     E3 & Như E1 & Ba detector tinh chỉnh VisDrone + ByteTrack & Đo thay đổi khi chuyển miền, đối chiếu E1\\
-    E4 & Như E1 & Ba detector COCO, mỗi mô hình ghép ByteTrack và DeepSORT & Chọn tổ hợp phát hiện -- theo vết\\
+    E4 & Như E1 & Ba detector COCO, mỗi mô hình ghép ByteTrack, DeepSORT và OC-SORT & Chọn tổ hợp phát hiện -- theo vết\\
     E5 & 244 ảnh biển số Việt Nam & PaddleOCR, fast-plate-ocr, EasyOCR, Tesseract & Chọn công cụ đọc biển số, đo tác dụng của luật\\
     \bottomrule
   \end{tabularx}
@@ -236,15 +236,15 @@ Bảng~\ref{tab:camera-duong-pho} và Hình~\ref{fig:camera-duong-pho} cho thấ
   \label{fig:doi-chieu}
 \end{figure}
 
-\subsection{So sánh ByteTrack và DeepSORT trên camera giao thông (E4)}
+\subsection{So sánh ba thuật toán theo vết trên camera giao thông (E4)}
 \label{sec:e4}
 
-Để chọn tổ hợp cho ứng dụng, nhóm ghép ba detector COCO với ByteTrack và DeepSORT trên đủ 16.000 khung hình. Hai thuật toán nhận cùng đầu ra của detector; DeepSORT dùng thêm mạng OSNet x0.25 tiền huấn luyện trên người đi bộ để trích đặc trưng ngoại hình. Các mô hình chạy bằng ONNX Runtime với ngưỡng mặc định của ứng dụng.
+Để chọn tổ hợp cho ứng dụng, nhóm ghép ba detector COCO với ByteTrack, DeepSORT và OC-SORT trên đủ 16.000 khung hình. Ba thuật toán nhận cùng đầu ra của detector; DeepSORT dùng thêm mạng OSNet x0.25 tiền huấn luyện trên người đi bộ để trích đặc trưng ngoại hình, còn OC-SORT chỉ dùng thông tin chuyển động, với ngưỡng IoU 0,3, $\Delta t=3$ và hệ số quán tính 0,2. Các mô hình chạy bằng ONNX Runtime với ngưỡng mặc định của ứng dụng.
 
 \begin{table}[H]
   \centering\small
-  \caption{Sáu tổ hợp phát hiện -- theo vết trên 200 đoạn video camera giao thông}
-  \label{tab:sau-to-hop}
+  \caption{Chín tổ hợp phát hiện -- theo vết trên 200 đoạn video camera giao thông}
+  \label{tab:chin-to-hop}
   \setlength{\tabcolsep}{5pt}
   \begin{tabular}{@{}llccccccc@{}}
     \toprule
@@ -252,37 +252,47 @@ Bảng~\ref{tab:camera-duong-pho} và Hình~\ref{fig:camera-duong-pho} cho thấ
     \cmidrule(lr){3-5}
     Detector & Tracker & HOTA & IDF1 & MOTA & trung bình lớp & IDSW & FPS & p95 (ms)\\
     \midrule
-    \multirow{2}{*}{YOLO11m} & ByteTrack & \textbf{63,22} & \textbf{71,95} & 48,18 & 45,41 & 1.099 & \textbf{70,85} & \textbf{15,07}\\
-    & DeepSORT & 61,69 & 71,31 & \textbf{48,78} & 43,53 & 1.294 & 34,48 & 35,05\\
+    \multirow{3}{*}{YOLO11m} & ByteTrack & 63,22 & 71,95 & 48,18 & 45,41 & 1.099 & \textbf{68,87} & \textbf{15,43}\\
+    & DeepSORT & 61,69 & 71,31 & 48,78 & 43,53 & 1.294 & 32,81 & 36,80\\
+    & OC-SORT & \textbf{64,17} & \textbf{72,54} & \textbf{52,39} & 44,92 & 1.159 & 68,10 & 16,15\\
     \midrule
-    \multirow{2}{*}{RF-DETR-M} & ByteTrack & 60,69 & 68,80 & 34,74 & \textbf{47,95} & \textbf{916} & 58,69 & 18,30\\
-    & DeepSORT & 59,68 & 68,32 & 36,50 & 45,06 & 1.151 & 30,30 & 37,98\\
+    \multirow{3}{*}{RF-DETR-M} & ByteTrack & 60,69 & 68,80 & 34,74 & \textbf{47,95} & \textbf{916} & 57,99 & 18,47\\
+    & DeepSORT & 59,68 & 68,32 & 36,50 & 45,06 & 1.151 & 29,27 & 39,45\\
+    & OC-SORT & 62,73 & 70,75 & 43,15 & 47,07 & 1.047 & 56,87 & 19,51\\
     \midrule
-    \multirow{2}{*}{Faster R-CNN} & ByteTrack & 56,04 & 62,58 & 14,08 & 40,04 & 1.683 & 3,92 & 262,84\\
-    & DeepSORT & 56,53 & 64,30 & 25,63 & 40,12 & 1.698 & 3,63 & 284,87\\
+    \multirow{3}{*}{Faster R-CNN} & ByteTrack & 56,04 & 62,58 & 14,08 & 40,04 & 1.683 & 3,70 & 281,66\\
+    & DeepSORT & 56,53 & 64,30 & 25,63 & 40,12 & 1.698 & 3,44 & 303,00\\
+    & OC-SORT & 59,88 & 67,10 & 34,37 & 43,03 & 1.453 & 3,69 & 282,60\\
     \bottomrule
   \end{tabular}
   \nguon{FPS và độ trễ p95 gồm phát hiện và theo vết (kể cả OSNet) trên NVIDIA L4, chưa gồm đọc ảnh.}
 \end{table}
 
-Theo Bảng~\ref{tab:sau-to-hop}, YOLO11m kết hợp ByteTrack có HOTA và IDF1 gộp cao nhất, đồng thời nhanh nhất với 70,85 FPS. ByteTrack cho HOTA cao hơn DeepSORT ở YOLO11m và RF-DETR-M, thấp hơn 0,49 điểm ở Faster R-CNN, và nhanh hơn khoảng hai lần với hai detector nhẹ do không phải chạy mạng ngoại hình. OSNet được huấn luyện trên người đi bộ nên kết quả này chưa phản ánh hết khả năng của DeepSORT với xe. Nếu tính trung bình lớp, RF-DETR-M với ByteTrack vẫn dẫn đầu, tương tự E1. Bảng~\ref{tab:e4-lop} cho thấy lợi thế này đến từ xe buýt và xe đạp, còn YOLO11m tốt hơn ở ô tô và xe tải.
+Theo Bảng~\ref{tab:chin-to-hop}, OC-SORT cho HOTA, IDF1 và MOTA gộp cao nhất với cả ba detector; tổ hợp tốt nhất là YOLO11m với OC-SORT, đạt HOTA 64,17\%. So với ByteTrack, HOTA tăng 0,95 điểm ở YOLO11m, 2,04 điểm ở RF-DETR-M và 3,84 điểm ở Faster R-CNN. Mức tăng này đi kèm số phát hiện sai giảm: với YOLO11m, FP giảm từ 48.350 xuống 34.882, trong khi FN tăng từ 30.264 lên 37.188. Điều này phù hợp với cách hoạt động của OC-SORT, vốn bỏ qua các hộp điểm thấp và chỉ xuất quỹ đạo sau ba khung hình liên tiếp được ghép.
+
+ByteTrack vẫn nhanh nhất với cả ba detector, nhưng chỉ hơn OC-SORT chưa đến 1,2 FPS. Cả hai nhanh hơn DeepSORT khoảng hai lần với hai detector nhẹ do không phải chạy mạng ngoại hình. ByteTrack cũng ít đổi ID hơn OC-SORT ở YOLO11m và RF-DETR-M. OSNet được huấn luyện trên người đi bộ nên kết quả này chưa phản ánh hết khả năng của DeepSORT với xe.
+
+Nếu tính trung bình lớp, RF-DETR-M với ByteTrack vẫn dẫn đầu, tương tự E1. Bảng~\ref{tab:e4-lop} cho thấy lợi thế này đến từ xe buýt và xe đạp, còn YOLO11m tốt hơn ở ô tô và xe tải. OC-SORT cải thiện rõ nhất ở ô tô, nhưng với YOLO11m lại kém ByteTrack ở xe máy và xe đạp.
 
 \begin{table}[H]
   \centering\small
-  \caption{HOTA theo từng lớp của sáu tổ hợp trong E4 (\%)}
+  \caption{HOTA theo từng lớp của chín tổ hợp trong E4 (\%)}
   \label{tab:e4-lop}
   \begin{tabular}{@{}llccccc@{}}
     \toprule
     Detector & Tracker & bicycle & car & motorcycle & bus & truck\\
     \midrule
-    \multirow{2}{*}{YOLO11m} & ByteTrack & 30,36 & \textbf{75,93} & \textbf{53,65} & 37,21 & \textbf{29,88}\\
+    \multirow{3}{*}{YOLO11m} & ByteTrack & 30,36 & 75,93 & 53,65 & 37,21 & \textbf{29,88}\\
     & DeepSORT & 27,40 & 74,06 & 52,12 & 34,78 & 29,30\\
+    & OC-SORT & 26,69 & \textbf{78,32} & 52,49 & 37,53 & 29,58\\
     \midrule
-    \multirow{2}{*}{RF-DETR-M} & ByteTrack & \textbf{36,33} & 71,26 & 53,45 & \textbf{53,87} & 24,82\\
+    \multirow{3}{*}{RF-DETR-M} & ByteTrack & \textbf{36,33} & 71,26 & 53,45 & \textbf{53,87} & 24,82\\
     & DeepSORT & 32,22 & 69,72 & 52,98 & 46,44 & 23,95\\
+    & OC-SORT & 31,46 & 73,85 & \textbf{54,65} & 49,51 & 25,89\\
     \midrule
-    \multirow{2}{*}{Faster R-CNN} & ByteTrack & 21,21 & 71,64 & 47,88 & 41,56 & 17,90\\
+    \multirow{3}{*}{Faster R-CNN} & ByteTrack & 21,21 & 71,64 & 47,88 & 41,56 & 17,90\\
     & DeepSORT & 22,34 & 71,23 & 47,95 & 39,36 & 19,74\\
+    & OC-SORT & 25,61 & 75,59 & 49,67 & 42,21 & 22,07\\
     \bottomrule
   \end{tabular}
 \end{table}
@@ -379,7 +389,7 @@ Theo Bảng~\ref{tab:ocr}, fast-plate-ocr bản S đọc đúng 205/244 biển (
 
 \subsection{Chất lượng phát hiện và liên kết trên camera giao thông}
 
-Trong E1, ba cấu hình COCO có AssA từ 67,75 đến 71,87\% nhưng DetA chỉ từ 30,01 đến 37,33\%. Như vậy, liên kết các quan sát đúng tương đối tốt, còn bỏ sót, phát hiện sai và nhầm lớp ảnh hưởng lớn hơn đến kết quả chung. Kết quả E4 củng cố nhận định này: đổi thuật toán theo vết chỉ làm HOTA gộp thay đổi 0,49--1,53 điểm, trong khi đổi detector tạo chênh lệch tới 7,18 điểm. Hình~\ref{fig:loi} minh họa hai dạng lỗi thường gặp. Vì vậy, dữ liệu và detector cần được ưu tiên cải thiện, đặc biệt ở các lớp ít mẫu và nhóm ô tô, xe bán tải, xe tải.
+Trong E1, ba cấu hình COCO có AssA từ 67,75 đến 71,87\% nhưng DetA chỉ từ 30,01 đến 37,33\%. Như vậy, liên kết các quan sát đúng tương đối tốt, còn bỏ sót, phát hiện sai và nhầm lớp ảnh hưởng lớn hơn đến kết quả chung. Kết quả E4 củng cố nhận định này: với cùng detector, ba thuật toán theo vết chênh nhau 2,48--3,84 điểm HOTA gộp, trong khi với cùng thuật toán, ba detector chênh nhau 4,29--7,18 điểm. Hình~\ref{fig:loi} minh họa hai dạng lỗi thường gặp. Vì vậy, dữ liệu và detector cần được ưu tiên cải thiện, đặc biệt ở các lớp ít mẫu và nhóm ô tô, xe bán tải, xe tải.
 
 \begin{figure}[H]
   \centering
@@ -409,14 +419,14 @@ Do đó, hướng cải thiện chính là mô hình nhận dạng và việc t�
 
 \begin{figure}[H]
   \centering
-  \Hinh{figures/chuong_2/toc_do_va_hota.pdf}{0.50\linewidth}
-  \caption{Tốc độ và HOTA gộp của sáu tổ hợp trong E4.}
+  \Hinh{figures/chuong_2/toc_do_va_hota.pdf}{0.62\linewidth}
+  \caption{Tốc độ và HOTA gộp của chín tổ hợp trong E4.}
   \label{fig:tradeoff}
 \end{figure}
 
-Hình~\ref{fig:tradeoff} cho thấy YOLO11m với ByteTrack đạt tốc độ và HOTA gộp cao nhất, do đó là cấu hình tham khảo cho máy có GPU. Khi cần chú trọng lớp hiếm như xe buýt, RF-DETR-M phù hợp hơn. Ứng dụng hướng tới máy tính phổ thông nên mặc định dùng YOLO11n, bản nhỏ hơn cùng họ; bản này chưa được đo trên 200 đoạn video.
+Hình~\ref{fig:tradeoff} cho thấy YOLO11m với OC-SORT đạt HOTA gộp cao nhất ở tốc độ gần bằng ByteTrack, do đó là cấu hình tham khảo cho máy có GPU. ByteTrack phù hợp khi ưu tiên tốc độ, hạn chế đổi ID hoặc theo vết xe máy với YOLO11m. Khi cần chú trọng lớp hiếm như xe buýt, RF-DETR-M phù hợp hơn. Ứng dụng hướng tới máy tính phổ thông nên mặc định dùng YOLO11n, bản nhỏ hơn cùng họ; bản này chưa được đo trên 200 đoạn video.
 
 \subsection{Hạn chế}
 \label{sec:han-che}
 
-Bộ dữ liệu mới có 200 đoạn đã rà soát, phân bố lớp mất cân bằng, và chưa định lượng mức đa dạng về camera, ánh sáng, thời tiết. Nhãn được rà soát từ đầu ra của YOLO26n nên có thể nghiêng về các mô hình COCO. Trên camera giao thông, báo cáo chỉ so sánh ByteTrack và DeepSORT, chưa tối ưu các ngưỡng và chưa tinh chỉnh mạng ngoại hình trên ảnh xe. Với biển số, bước tìm biển mới được đánh giá trên 81 ảnh cùng nguồn huấn luyện, cả hai bước chưa được đánh giá trên video; bộ luật được hoàn thiện trên chính 244 ảnh này nên kết quả có thể cao hơn thực tế. Tốc độ xe và sự kiện giao thông chưa có dữ liệu chuẩn.
+Bộ dữ liệu mới có 200 đoạn đã rà soát, phân bố lớp mất cân bằng, và chưa định lượng mức đa dạng về camera, ánh sáng, thời tiết. Nhãn được rà soát từ đầu ra của YOLO26n nên có thể nghiêng về các mô hình COCO. Trên camera giao thông, báo cáo chỉ so sánh ByteTrack, DeepSORT và OC-SORT, chưa tối ưu các ngưỡng và chưa tinh chỉnh mạng ngoại hình trên ảnh xe. Với biển số, bước tìm biển mới được đánh giá trên 81 ảnh cùng nguồn huấn luyện, cả hai bước chưa được đánh giá trên video; bộ luật được hoàn thiện trên chính 244 ảnh này nên kết quả có thể cao hơn thực tế. Tốc độ xe và sự kiện giao thông chưa có dữ liệu chuẩn.
