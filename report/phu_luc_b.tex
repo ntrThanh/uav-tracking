@@ -1,0 +1,149 @@
+\chapter{Giao diện ứng dụng giám sát giao thông}
+\label{app:giao-dien}
+
+\section{Bố cục chung}
+
+Giao diện gồm thanh điều hướng bên trái và ba trang: \textit{Phân tích}, \textit{Kết quả} và \textit{Cài đặt}. Người dùng chuyển đổi giữa tiếng Việt và tiếng Anh ở góc dưới bên trái. Dòng cuối cửa sổ hiển thị trạng thái của phiên và thông báo. Bảng~\ref{tab:app-chuc-nang} liệt kê các chức năng trên giao diện.
+
+\begin{table}[!htbp]
+  \centering\small\setstretch{1.1}
+  \caption{Các chức năng trên giao diện ứng dụng}
+  \label{tab:app-chuc-nang}
+  \begin{tabularx}{\linewidth}{@{}l>{\raggedright\arraybackslash}p{3.9cm}>{\raggedright\arraybackslash}X@{}}
+    \toprule
+    Trang & Thành phần & Chức năng\\
+    \midrule
+    Phân tích & Nguồn vào & Chọn tệp video, camera IP hoặc camera USB\\
+    & Vẽ vạch đếm & Kẻ một vạch ngang đường để đếm xe theo hai chiều\\
+    & Bắt đầu / Dừng & Chạy hoặc kết thúc phiên xử lý\\
+    & Đo tốc độ & Hiệu chỉnh hoặc tắt vùng đo tốc độ\\
+    & Ghi hình & Lưu video kết quả của phiên camera\\
+    & Chi tiết & Hiển thị thời gian của từng bước xử lý\\
+    \midrule
+    Kết quả & Chọn phiên & Mở lại một phiên đã lưu\\
+    & Lưu lượng & Xem tổng số xe, biểu đồ xe qua vạch và bảng theo loại xe\\
+    & Sửa vạch đếm & Đếm lại từ quỹ đạo đã lưu theo vạch mới\\
+    & Danh sách xe & Tra cứu từng xe cùng ảnh minh chứng\\
+    & Đọc lại biển số & Đọc lại ảnh biển số đã lưu với cấu hình hiện tại\\
+    & Bản đồ nhiệt & Xem và lưu bản đồ nhiệt của phiên\\
+    & Xuất file & Xuất năm loại tệp ở Bảng~\ref{tab:app-xuat}\\
+    \midrule
+    Cài đặt & Lựa chọn chính & Chọn cảnh quay, chế độ xử lý và giới hạn tốc độ\\
+    & Nâng cao & Thay đổi tham số của từng bước xử lý\\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\section{Trang Phân tích}
+
+Trang \textit{Phân tích} (Hình~\ref{fig:app-giao-dien}) dẫn người dùng qua ba bước được đánh số: chọn video hoặc nhập địa chỉ camera, vẽ vạch đếm nếu cần, và bắt đầu. Nút của bước cần thực hiện tiếp theo được tô màu xanh. Trong khi xử lý, khung hình hiển thị hộp bao, ID, biển số, tốc độ và quỹ đạo của từng xe. Cột bên phải hiển thị tổng số xe, số xe theo từng chiều và theo loại xe; phía dưới là tiến độ và tốc độ xử lý.
+
+\begin{figure}[!htbp]
+  \centering
+  \Hinh{figures/chuong_3/giao_dien_phan_tich.png}{0.87\linewidth}
+  \caption{Trang \textit{Phân tích} khi đang xử lý video: vùng đo tốc độ màu vàng, vạch đếm màu trắng, quỹ đạo màu cam và số xe theo từng chiều.}
+  \label{fig:app-giao-dien}
+\end{figure}
+
+Vạch đếm và vùng đo tốc độ được thiết lập trực tiếp trên một khung hình của nguồn vào (Hình~\ref{fig:app-thiet-lap}). Vạch đếm được vẽ bằng một thao tác kéo chuột; hai nhãn 1 và 2 cho biết phía tương ứng với mỗi chiều. Với vùng đo tốc độ, người dùng chọn bốn góc của một hình chữ nhật trên mặt đường và nhập chiều rộng và chiều dài thực tế theo mét. Nút \textit{Nhìn từ trên} hiển thị mặt đường nhìn từ trên xuống để kiểm tra vùng đo.
+
+\begin{figure}[!htbp]
+  \centering
+  \begin{subfigure}[t]{0.495\linewidth}\centering
+    \Hinh{figures/chuong_3/cua_so_vach_dem.jpg}{\linewidth}
+    \caption{Vẽ vạch đếm.}
+  \end{subfigure}\hfill
+  \begin{subfigure}[t]{0.495\linewidth}\centering
+    \Hinh{figures/chuong_3/cua_so_do_toc_do.jpg}{\linewidth}
+    \caption{Hiệu chỉnh vùng đo tốc độ.}
+  \end{subfigure}
+  \caption{Hai cửa sổ thiết lập trước khi xử lý.}
+  \label{fig:app-thiet-lap}
+\end{figure}
+
+\section{Trang Kết quả}
+
+Người dùng chọn một phiên đã lưu ở đầu trang, sau đó xem kết quả ở một trong hai phần. Phần \textit{Lưu lượng} (Hình~\ref{fig:app-giao-dien-luu-luong}) hiển thị tổng số xe, biểu đồ xe qua vạch theo thời gian và bảng theo loại xe. Khi vạch đếm được sửa, số liệu được tính lại từ quỹ đạo đã lưu mà không cần xử lý lại video.
+
+\begin{figure}[!t]
+  \centering
+  \Hinh{figures/chuong_3/giao_dien_luu_luong.png}{0.87\linewidth}
+  \caption{Trang \textit{Kết quả}, phần \textit{Lưu lượng}: tổng số xe, biểu đồ xe qua vạch theo hai chiều và bảng theo loại xe.}
+  \label{fig:app-giao-dien-luu-luong}
+\end{figure}
+
+Phần \textit{Danh sách xe} (Hình~\ref{fig:app-giao-dien-danh-sach}) liệt kê ID, biển số, loại xe, tốc độ và thời gian xuất hiện của từng xe. Người dùng có thể tìm theo biển số hoặc chỉ hiển thị các xe vượt tốc độ. Khi một xe được chọn, phía dưới bảng hiển thị quỹ đạo, ảnh xe, ảnh biển số và ảnh vượt tốc độ nếu có. Ảnh vượt tốc độ có thể được phóng to; ảnh biển số mở cửa sổ trình bày các bước xử lý trước khi nhận dạng ký tự (Hình~\ref{fig:app-cua-so-phu}a).
+
+\begin{figure}[H]
+  \centering
+  \Hinh{figures/chuong_3/giao_dien_danh_sach.png}{0.87\linewidth}
+  \caption{Trang \textit{Kết quả}, phần \textit{Danh sách xe}: bảng phương tiện và ảnh minh chứng của xe được chọn.}
+  \label{fig:app-giao-dien-danh-sach}
+\end{figure}
+
+Cửa sổ \textit{Xuất file} (Hình~\ref{fig:app-cua-so-phu}b) cho phép chọn các loại tệp cần xuất và thư mục lưu; quá trình xuất chạy nền và có thanh tiến độ. Cửa sổ \textit{Bản đồ nhiệt} (Hình~\ref{fig:app-cua-so-nhiet}) cho phép chọn kiểu bản đồ, loại xe, khoảng thời gian và độ đậm của lớp màu, đồng thời lưu bản đồ thành ảnh.
+
+\begin{figure}[!htbp]
+  \centering
+  \begin{subfigure}[b]{0.56\linewidth}\centering
+    \Hinh{figures/chuong_3/cua_so_anh_bien_so.jpg}{\linewidth}
+    \caption{Các bước xử lý ảnh biển số.}
+  \end{subfigure}\hfill
+  \begin{subfigure}[b]{0.40\linewidth}\centering
+    \Hinh{figures/chuong_3/cua_so_xuat_file.png}{\linewidth}
+    \caption{Chọn loại tệp xuất.}
+  \end{subfigure}
+  \caption{Hai cửa sổ mở từ trang \textit{Kết quả}.}
+  \label{fig:app-cua-so-phu}
+\end{figure}
+
+\begin{figure}[!htbp]
+  \centering
+  \Hinh{figures/chuong_3/cua_so_ban_do_nhiet.jpg}{0.66\linewidth}
+  \caption{Cửa sổ \textit{Bản đồ nhiệt} với kiểu \textit{Nơi có xe lâu nhất}. Vùng màu đỏ bên phải là vị trí một xe máy đỗ.}
+  \label{fig:app-cua-so-nhiet}
+\end{figure}
+
+\section{Trang Cài đặt}
+
+Trang \textit{Cài đặt} (Hình~\ref{fig:app-giao-dien-cai-dat}) đặt ba lựa chọn thường dùng ở đầu trang. Lựa chọn \textit{Cảnh quay} xác định mô hình phát hiện xe cho camera giao thông hoặc UAV. Lựa chọn \textit{Xử lý} có hai mức: \textit{Nhanh} xử lý một trên ba khung hình và \textit{Kỹ} xử lý mọi khung hình. Lựa chọn còn lại là giới hạn tốc độ.
+
+Các tham số còn lại nằm trong phần nâng cao và được chia nhóm theo bước xử lý. Mỗi nhóm được lưu riêng và có thể được khôi phục về giá trị mặc định. Bảng~\ref{tab:app-cai-dat} trình bày các tham số chính.
+
+\begin{figure}[!htbp]
+  \centering
+  \Hinh{figures/chuong_3/giao_dien_cai_dat.png}{0.87\linewidth}
+  \caption{Trang \textit{Cài đặt} khi phần nâng cao được mở.}
+  \label{fig:app-giao-dien-cai-dat}
+\end{figure}
+
+\begin{table}[!htbp]
+  \centering\small\setstretch{1.1}
+  \caption{Các tham số chính và giá trị mặc định của ứng dụng}
+  \label{tab:app-cai-dat}
+  \begin{tabularx}{\linewidth}{@{}l>{\raggedright\arraybackslash}p{4.5cm}l>{\raggedright\arraybackslash}X@{}}
+    \toprule
+    Nhóm & Tham số & Mặc định & Ý nghĩa\\
+    \midrule
+    Lựa chọn chính & Cảnh quay & Camera & Dùng YOLO11n (COCO); UAV dùng YOLO11m (VisDrone)\\
+    & Xử lý & Kỹ & Xử lý mọi khung hình\\
+    & Giới hạn tốc độ & 60 km/h & Ngưỡng lưu ảnh vượt tốc độ\\
+    \midrule
+    Phát hiện & Ngưỡng tin cậy của xe & 0,1 & Giữ cả hộp điểm thấp cho ByteTrack\\
+    & Ngưỡng tin cậy biển số & 0,25 & Loại các hộp biển số có điểm thấp hơn\\
+    & Chu kỳ tìm biển số & 5 & Số khung hình giữa hai lượt tìm\\
+    & Số xe mỗi lần tìm biển số & 4 & Giới hạn khối lượng tính toán\\
+    & Xe nhỏ nhất & 32 px & Bỏ qua xe có cạnh ngắn hơn\\
+    & Số lần đọc giống nhau & 3 & Ngừng đọc khi đủ số lần trùng nhau\\
+    \midrule
+    Theo vết & Thuật toán & ByteTrack & Có thể chọn SORT, DeepSORT, OC-SORT, BoT-SORT\\
+    & Ngưỡng tạo vết mới & 0,35 & Điểm tin cậy tối thiểu để tạo ID mới\\
+    \midrule
+    Biển số & Định dạng & Việt Nam & Kiểm tra chuỗi theo các luật ở mục~\ref{sec:pp-bien-so}\\
+    & Ngưỡng tin cậy khi đọc & 0,2 & Loại các chuỗi có điểm thấp hơn\\
+    & Lề & 0,1 & Phần mở rộng quanh hộp biển số\\
+    & Phóng to & 3 lần & Tăng kích thước ảnh trước khi đọc\\
+    & Tương phản & Tự động & Đọc ảnh phóng to và ảnh tăng tương phản CLAHE\\
+    \bottomrule
+  \end{tabularx}
+\end{table}
