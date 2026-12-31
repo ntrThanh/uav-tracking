@@ -1,0 +1,233 @@
+% !TeX program = pdflatex
+% Báo cáo đồ án môn học, trình bày theo mẫu khóa luận của Trường ĐH Khoa học Tự nhiên, ĐHQGHN
+% (mục 1.3.2 và Phụ lục 1 của Hướng dẫn 334/HD-ĐHKHTN). Biên dịch: latexmk -pdf main.tex
+% Nội dung nằm trong chuong/, tài liệu tham khảo trong tai-lieu/, hình trong hinh/.
+\documentclass[a4paper,oneside,12pt]{report}
+
+%======================================================================
+% 1. THÔNG TIN BÁO CÁO
+%======================================================================
+\newcommand{\NhomSinhVien}{%
+  \begin{tabular}{@{}l@{\hspace{1.2em}}l@{}}
+    Nguyễn Trọng Thành (nhóm trưởng) & 23001934\\
+    Đinh Bá Thi & 23001942\\
+    Đinh Quang Tiến & 23001943\\
+  \end{tabular}}
+\newcommand{\TacGia}{Nguyễn Trọng Thành, Đinh Bá Thi, Đinh Quang Tiến} % Thuộc tính tệp PDF.
+\newcommand{\Khoa}{Toán -- Cơ -- Tin học}
+\newcommand{\LoaiBaoCao}{Báo cáo đồ án môn học}
+\newcommand{\HocPhan}{Thị giác máy tính nâng cao}
+\newcommand{\Lop}{K68A4}
+\newcommand{\HuongDan}{TS. Cao Văn Chung}
+\newcommand{\ThoiGian}{tháng 11 năm 2026}
+\newcommand{\NamBaoVe}{2026}
+\newcommand{\DeTai}{Ứng dụng theo vết đa đối tượng trong bài toán quản lý giao thông}
+
+%======================================================================
+% 2. ĐỊNH DẠNG
+%======================================================================
+\usepackage{iftex}
+\usepackage{mathptmx}
+\ifPDFTeX
+  \usepackage[utf8]{inputenc}
+  \usepackage[T5]{fontenc}
+  \usepackage{tgtermes}
+\else
+  \usepackage{fontspec}
+  \IfFontExistsTF{Times New Roman}{\setmainfont{Times New Roman}}
+    {\setmainfont{TeX Gyre Termes}}
+\fi
+\usepackage[vietnamese]{babel}
+\usepackage[fontsize=13bp]{fontsize}
+\usepackage[a4paper,top=2.5cm,bottom=3cm,left=3.5cm,right=2cm,footskip=1.5cm]{geometry}
+\usepackage{setspace,indentfirst,needspace}
+\usepackage{amsmath,amssymb,graphicx,booktabs,tabularx,longtable}
+\usepackage{bm,array,multirow,float,etoolbox,url,xurl}
+\usepackage{tikz}
+\usetikzlibrary{positioning,arrows.meta}
+\usepackage[figuresright]{rotating}
+\usepackage{titlesec}
+\usepackage[titles]{tocloft}
+\usepackage{caption}
+\usepackage{subcaption}
+\usepackage[nospace]{cite}
+\usepackage[unicode,hidelinks,bookmarksnumbered]{hyperref}
+\usepackage{bookmark}
+\hypersetup{pdftitle={\DeTai},pdfauthor={\TacGia},pdflang={vi-VN}}
+
+% Cỡ chữ 13, giãn dòng 1,3, cách đoạn 6 pt, thụt đầu dòng 1,27 cm.
+\setstretch{1.3}
+\setlength{\parskip}{6bp}
+\setlength{\parindent}{1.27cm}
+% Số trang căn giữa tờ A4 (lề trái lớn hơn lề phải 1,5 cm).
+\makeatletter
+\renewcommand{\ps@plain}{%
+  \let\@oddhead\@empty\let\@evenhead\@empty
+  \def\@oddfoot{\hfil\normalfont\thepage\hfil\hspace*{1.5cm}}%
+  \let\@evenfoot\@oddfoot}
+\makeatother
+\pagestyle{plain}
+\raggedbottom
+\setlength{\emergencystretch}{1.5em}
+\setcounter{secnumdepth}{2}
+\setcounter{tocdepth}{2}
+\addto\captionsvietnamese{%
+  \renewcommand{\contentsname}{MỤC LỤC}%
+  \renewcommand{\chaptername}{Chương}%
+  \renewcommand{\figurename}{Hình}%
+  \renewcommand{\tablename}{Bảng}%
+}
+\titleformat{\chapter}[display]
+  {\centering\bfseries\fontsize{15bp}{18bp}\selectfont}
+  {\chaptername~\thechapter}{4bp}{}
+\titlespacing*{\chapter}{0pt}{0pt}{14bp}
+\titleformat{\section}{\bfseries\fontsize{14bp}{17bp}\selectfont}{\thesection.}{0.5em}{}
+\titleformat{\subsection}{\bfseries\normalsize}{\thesubsection.}{0.5em}{}
+\titlespacing{\section}{0pt}{10bp}{2bp}
+\titlespacing{\subsection}{0pt}{6bp}{2bp}
+% Phần không đánh số nhưng có trong mục lục (Mở đầu, Kết luận, ...).
+\newcommand{\phan}[1]{\chapter*{#1}\phantomsection\addcontentsline{toc}{chapter}{#1}}
+
+% Mục lục.
+\renewcommand{\cftchappresnum}{Chương~}
+\renewcommand{\cftchapaftersnum}{.}
+\setlength{\cftchapnumwidth}{5.5em}
+\renewcommand{\cftchapleader}{\cftdotfill{\cftdotsep}}
+\setlength{\cftbeforechapskip}{5bp}
+\cftsetindents{section}{1.2em}{2.4em}
+\cftsetindents{subsection}{3.6em}{3.2em}
+\renewcommand{\cftsecaftersnum}{.}
+\renewcommand{\cftsubsecaftersnum}{.}
+
+% Hình và bảng có hai dãy số riêng, xuyên suốt khóa luận.
+\counterwithout{figure}{chapter}
+\counterwithout{table}{chapter}
+\captionsetup{font=normalsize,labelfont=bf,labelsep=period,skip=6bp}
+\captionsetup[table]{position=above}
+\captionsetup[figure]{position=below}
+
+% Danh mục tài liệu chia nhóm theo ngôn ngữ, đánh số liên tục giữa các nhóm.
+\renewcommand{\citedash}{\mbox{-}}
+\makeatletter
+\renewcommand{\@biblabel}[1]{#1.}
+\newenvironment{nhomtailieu}[1]{%
+  \raggedright
+  \par\noindent\textbf{#1}\par\nobreak
+  \begin{list}{\@biblabel{\arabic{enumiv}}}{%
+    \@nmbrlisttrue\def\@listctr{enumiv}%
+    \setlength{\leftmargin}{1cm}\setlength{\labelwidth}{1cm}%
+    \setlength{\labelsep}{0pt}\setlength{\itemsep}{6bp}\setlength{\parsep}{0pt}%
+    \setlength{\topsep}{0pt}\setlength{\partopsep}{0pt}%
+    \renewcommand{\makelabel}[1]{##1\hfil}}%
+}{\end{list}}
+\makeatother
+% Phụ lục đánh số 1, 2, ... và tham chiếu được bằng \ref.
+\newcounter{phuluc}
+\newcommand{\phuluc}[1]{\refstepcounter{phuluc}%
+  \section*{Phụ lục \thephuluc. #1}%
+  \addcontentsline{toc}{section}{Phụ lục \thephuluc. #1}}
+
+% Mục nhỏ không đánh số, bảng và hình.
+\titleformat{\subsubsection}{\bfseries\itshape\normalsize}{}{0pt}{}
+\titlespacing{\subsubsection}{0pt}{6bp}{2bp}
+\titlespacing{\paragraph}{0pt}{4bp}{0.6em}
+\AtBeginEnvironment{table}{\setstretch{1.08}}
+\AtBeginEnvironment{figure}{\setstretch{1.08}}
+\newcolumntype{C}{>{\centering\arraybackslash}X}
+\newcommand{\nguon}[1]{\par\vspace{2pt}{\footnotesize\textit{#1}\par}} % Ghi chú dưới bảng.
+\newcommand{\Hinh}[2]{\includegraphics[width=#2]{#1}}
+\setlength{\textfloatsep}{10pt plus 2pt minus 2pt}
+\setlength{\intextsep}{9pt plus 2pt minus 2pt}
+\renewcommand{\topfraction}{0.9}
+\renewcommand{\bottomfraction}{0.8}
+\renewcommand{\textfraction}{0.1}
+\renewcommand{\floatpagefraction}{0.75}
+
+% Bìa và phụ bìa (Phụ lục 1.1 và 1.2): khung kép dọc biên vùng in.
+\newcommand{\trangbia}[1]{%
+  \clearpage\thispagestyle{empty}
+  \begingroup
+  \setstretch{1}\centering
+  \setlength{\parskip}{0pt}
+  \noindent\begin{tikzpicture}[remember picture,overlay]
+    \draw[line width=1bp,double distance=1.5bp]
+      ([xshift=3.5cm,yshift=-2.5cm]current page.north west)
+      rectangle ([xshift=-2cm,yshift=3cm]current page.south east);
+  \end{tikzpicture}\par
+  \vspace{2mm}
+  {\fontsize{13bp}{16bp}\selectfont
+    ĐẠI HỌC QUỐC GIA HÀ NỘI\par
+    TRƯỜNG ĐẠI HỌC KHOA HỌC TỰ NHIÊN\par
+    \textbf{KHOA \MakeUppercase{\Khoa}}\par}
+  \vspace{\stretch{2}}
+  {\fontsize{14bp}{18bp}\selectfont\bfseries \NhomSinhVien\par}
+  \vspace{\stretch{1.6}}
+  \begin{minipage}{0.91\linewidth}
+    \centering\bfseries\fontsize{18bp}{23bp}\selectfont
+    \MakeUppercase{\DeTai}\par
+  \end{minipage}\par
+  \vspace{\stretch{2.2}}
+  {\fontsize{14bp}{21bp}\selectfont
+    \LoaiBaoCao\par
+    Học phần: \HocPhan\par
+    Lớp: \Lop\par}
+  \vspace{\stretch{1.5}}
+  \begin{minipage}[c][2.5cm][c]{0.92\linewidth}
+    \centering\bfseries\fontsize{14bp}{19bp}\selectfont
+    \ifnum#1=2
+      Giảng viên hướng dẫn: \HuongDan
+    \fi
+  \end{minipage}\par
+  \vspace{\stretch{1.5}}
+  {\fontsize{14bp}{17bp}\selectfont\bfseries Hà Nội - \NamBaoVe\par}
+  \vspace*{8mm}
+  \clearpage\endgroup
+}
+
+%======================================================================
+% 3. NỘI DUNG
+%======================================================================
+\begin{document}
+% Bìa và phần đầu không đánh số trang.
+\hypersetup{pageanchor=false}
+\pagenumbering{gobble}
+\trangbia{1}
+\trangbia{2}
+
+\input{chuong/loi-cam-on}
+\input{chuong/tom-tat}
+\input{chuong/ky-hieu}
+
+\tableofcontents
+
+\clearpage
+\pagenumbering{arabic}
+\setcounter{table}{0} % Không tính hai bảng ký hiệu, chữ viết tắt.
+\hypersetup{pageanchor=true}
+\input{chuong/mo-dau}
+\input{chuong/1-tong-quan}
+\input{chuong/2-phuong-phap}
+\input{chuong/3-ket-qua}
+\input{chuong/4-ung-dung}
+\input{chuong/ket-luan}
+
+%-------------------------------------------------------- Tài liệu tham khảo
+% Phụ lục 1.3: xếp riêng theo ngôn ngữ, trong mỗi nhóm theo thứ tự ABC
+% (người Việt theo tên, người nước ngoài theo họ, không có tác giả theo tên cơ quan).
+\phan{TÀI LIỆU THAM KHẢO}
+\setcounter{enumiv}{0}
+
+\begin{nhomtailieu}{Tiếng Việt}
+  \input{tai-lieu/tieng-viet}
+\end{nhomtailieu}
+
+\begin{nhomtailieu}{Tiếng Anh}
+  \input{tai-lieu/tieng-anh}
+\end{nhomtailieu}
+
+%----------------------------------------------------------------- Phụ lục
+\phan{PHỤ LỤC}
+\input{chuong/phu-luc-1}
+\input{chuong/phu-luc-2}
+
+\end{document}

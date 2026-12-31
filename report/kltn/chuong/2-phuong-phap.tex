@@ -1,0 +1,301 @@
+\chapter{ĐỐI TƯỢNG VÀ PHƯƠNG PHÁP NGHIÊN CỨU}
+\label{chap:phuong-phap}
+
+\section{Đối tượng nghiên cứu}
+\label{sec:du-lieu}
+
+Đối tượng nghiên cứu là các phương tiện giao thông và biển số của chúng trong ảnh và video. Đồ án sử dụng ba nguồn dữ liệu với vai trò khác nhau: bộ camera giao thông tự xây dựng là tập kiểm chứng chính cho bài toán triển khai, VisDrone là nguồn huấn luyện và đánh giá bổ trợ để khảo sát tác động của tinh chỉnh trên miền ảnh từ UAV, còn ảnh biển số gồm một phần để huấn luyện mô hình tìm biển số và một phần để kiểm tra riêng bước đọc.
+
+\subsection{Dữ liệu camera giao thông do nhóm xây dựng}
+\label{sec:du-lieu-camera}
+
+Để đánh giá hệ thống trong điều kiện sử dụng thực tế, nhóm xây dựng bộ \nolinkurl{clips-tests-annotations} và công bố trên Hugging Face \cite{cctv2026dataset}. Đơn vị dữ liệu là một chuỗi video ngắn, thay vì một khung hình độc lập, nhằm giữ thông tin chuyển động và định danh. Nguồn gồm 200 đoạn video ngắn do nhóm thu thập từ camera giao thông và hai video giám sát dài: \nolinkurl{ChoOMon_test2} quay tại một khu chợ và một bản ghi luồng RTSP từ camera giao thông. Các đoạn ngắn có độ phân giải 1920$\times$1080; bản ghi RTSP có độ phân giải 2688$\times$1520. Hình~\ref{fig:khung-hinh} giới thiệu một số khung hình trong bộ dữ liệu.
+
+\begin{figure}[!htbp]
+  \centering
+  \Hinh{hinh/du-lieu/khung_hinh_dai_dien.jpg}{0.62\linewidth}
+  \caption{Một số khung hình đại diện trong bộ dữ liệu camera giao thông tự thu thập.}
+  \label{fig:khung-hinh}
+\end{figure}
+
+\subsubsection*{Thu thập, lấy mẫu và gán nhãn}
+Quy trình xây dựng gồm ba bước. Thứ nhất, mỗi video được lấy mẫu về khoảng 10 FPS bằng bước nhảy $\mathrm{round}(f_{\text{gốc}}/10)$, tức giữ 1 trên 3 khung hình với video 30 FPS; mỗi đoạn ngắn còn 80 khung hình, tương ứng khoảng 8 giây ở tần số lấy mẫu 10 FPS. Thứ hai, nhãn ban đầu được sinh tự động bằng YOLO26n \cite{ultralytics2026yolo26} tiền huấn luyện COCO kết hợp BoT-SORT \cite{aharon2022botsort} (ảnh vào 1.280 pixel, ngưỡng score 0,25, ngưỡng NMS 0,45), giữ năm lớp bicycle, car, motorcycle, bus và truck. Mỗi chuỗi được lưu theo định dạng MOTChallenge (\texttt{img1/}, \texttt{gt/gt.txt}, \texttt{seqinfo.ini}) kèm nhãn phát hiện dạng YOLO cho từng khung hình. Thứ ba, nhóm rà soát thủ công cả hộp bao lẫn ID của 200 đoạn ngắn: thêm phương tiện bị bỏ sót, tách hộp gộp nhiều xe, sửa lớp và nối các đoạn quỹ đạo của cùng một xe. Bản nhãn rà soát được lưu tách biệt với bản nhãn tự động; hai video dài chỉ có nhãn tự động.
+
+\subsubsection*{Thống kê và phân tích phân bố}
+\begin{table}[!htbp]
+  \centering
+  \caption{Thống kê bộ dữ liệu camera giao thông trước và sau rà soát.}
+  \label{tab:du-lieu-camera}
+  \small
+  \setlength{\tabcolsep}{3pt}
+  \begin{tabular*}{\textwidth}{@{\extracolsep{\fill}}lrrrrrrr@{}}
+    \toprule
+    \textbf{Nhãn} & \textbf{Box} & \textbf{Quỹ đạo} & \textbf{bicycle} & \textbf{car} & \textbf{motorcycle} & \textbf{bus} & \textbf{truck}\\
+    \midrule
+    Tự động, 200 đoạn ngắn  & 123.643 & 5.494 & 213   & 65.455 & 47.208 & 1.040 & 9.727\\
+    Đã rà soát, 200 đoạn ngắn & 153.817 & 3.447 & 1.193 & 72.788 & 75.683 & 3.006 & 1.147\\
+    \midrule
+    Tự động, cả 202 chuỗi   & 132.731 & 5.741 & 427   & 69.527 & 50.839 & 1.815 & 10.123\\
+    \bottomrule
+  \end{tabular*}
+  \nguon{200 đoạn ngắn có 16.000 khung hình; cả 202 chuỗi có 18.472 khung hình (thêm 973 khung hình của \nolinkurl{ChoOMon_test2} và 1.499 khung hình của bản ghi RTSP). Số box theo lớp.}
+\end{table}
+
+Bảng~\ref{tab:du-lieu-camera} cho thấy bước rà soát thay đổi đáng kể bộ nhãn. Số hộp tăng 24\%, chủ yếu ở xe máy (từ 47.208 lên 75.683 hộp), vì mô hình tự động thường bỏ sót xe máy nhỏ, bị che hoặc đi sát nhau. Số quỹ đạo giảm từ 5.494 xuống 3.447 do các đoạn bị đứt của cùng một xe được nối lại. Phần lớn hộp truck được chuyển sang lớp khác (từ 9.727 còn 1.147), cho thấy mô hình COCO thường nhận nhầm xe bán tải và xe khách nhỏ là truck. Hình~\ref{fig:du-lieu-camera} minh họa trên cùng một khung hình: nhãn tự động bỏ sót ba xe máy, bản rà soát đã bổ sung. Vì nhãn được rà soát từ đầu ra của một mô hình COCO, cách vẽ hộp và chia lớp vẫn có thể nghiêng về các mô hình COCO; điểm này được xét khi diễn giải kết quả ở mục~\ref{sec:camera-duong-pho}.
+
+\begin{figure}[!htbp]
+  \centering
+  \begin{minipage}[t]{0.61\linewidth}\centering
+  \vspace{0pt}\Hinh{hinh/du-lieu/nhan_tu_dong_va_ra_soat.jpg}{\linewidth}
+  \caption{Cùng một khung hình (\nolinkurl{clip_001}, khung 1) với nhãn tự động YOLO26n (trái, 9 hộp) và nhãn đã rà soát (phải, 12 hộp). Màu theo lớp: xanh dương là car, vàng là motorcycle, xanh lục là truck; số trước tên lớp là ID quỹ đạo.}
+  \label{fig:du-lieu-camera}
+  \end{minipage}\hfill
+  \begin{minipage}[t]{0.36\linewidth}\centering
+  \vspace{0pt}\Hinh{hinh/du-lieu/phan_bo_lop.pdf}{\linewidth}
+  \caption{Phân bố số hộp bao theo lớp trước và sau rà soát thủ công trên 200 đoạn video.}
+  \label{fig:phan-bo-lop}
+  \end{minipage}
+\end{figure}
+
+Tính trên bộ nhãn đã rà soát, mỗi đoạn có trung bình 80 khung hình và khoảng 17,2 quỹ đạo; mỗi khung hình có trung bình 9,61 hộp bao. Hình~\ref{fig:phan-bo-lop} so sánh phân bố lớp trước và sau rà soát. Hai lớp car và motorcycle chiếm khoảng 96,5\% tổng số hộp. Cụ thể, motorcycle chiếm 49,2\%, car chiếm 47,3\%, bus chiếm 2,0\%, bicycle chiếm 0,8\% và truck chiếm 0,7\%. Sự mất cân bằng này phản ánh phân bố trong tập mẫu quan sát được, không phải ước lượng tỷ lệ phương tiện của toàn bộ giao thông Việt Nam. Đặc biệt, các lớp ít mẫu có thể tạo ra chỉ số đánh giá biến động mạnh; vì vậy cần xem thêm kết quả theo từng lớp.
+
+
+\subsubsection*{Kiểm tra tính nhất quán của nhãn}
+Trước khi đánh giá, nhóm kiểm tra tính nhất quán của toàn bộ nhãn. Cả 202 chuỗi có số ảnh bằng số tệp nhãn YOLO, số hộp mỗi khung hình trong nhãn YOLO khớp với \texttt{gt.txt}, mọi tọa độ nằm trong ảnh, và số khung hình, số hộp khớp với tệp thống kê đi kèm. Kiểm tra phát hiện ba lỗi nhỏ: 4 hộp mang ID $-1$ trong nhãn tự động của \nolinkurl{ChoOMon_test2}, một ID xuất hiện hai lần trong cùng khung hình của bản rà soát (\nolinkurl{clip_032}, khung 44) và 5 khung hình không có nhãn. Khi đánh giá theo vết, hộp có ID âm bị loại và với ID trùng chỉ giữ hộp đầu tiên; đánh giá phát hiện vẫn dùng mọi hộp. Do đó số hộp dùng cho đánh giá theo vết là 153.816.
+
+Ngoài ra, 14 quỹ đạo trong bản rà soát còn mang nhiều hơn một nhãn lớp. Bộ đánh giá tính riêng từng lớp nên đếm các quỹ đạo này nhiều lần, dẫn tới 3.462 quỹ đạo chuẩn thay vì 3.447 như trong Bảng~\ref{tab:du-lieu-camera}. Đây là lỗi nhãn còn sót, chiếm khoảng 0,4\% số quỹ đạo, và cần được sửa trong phiên bản dữ liệu sau.
+
+Bộ dữ liệu được dùng cho hai mục đích: 200 đoạn đã rà soát là tập đánh giá chính và cũng là miền đích của phép so sánh chéo miền ở mục~\ref{sec:camera-duong-pho}, còn video \nolinkurl{ChoOMon_test2} để minh họa ứng dụng ở mục~\ref{sec:app-cho-o-mon}. Bộ này không được dùng để huấn luyện hoặc chọn tham số.
+
+\subsection{Quy ước nhãn và tiền xử lý dữ liệu camera giao thông}
+\label{sec:quy-uoc-nhan}
+
+Mỗi quan sát được biểu diễn bởi chỉ số khung hình $t$, định danh $i$, hộp bao $(x,y,w,h)$ và mã lớp $c$. Năm lớp được dùng thống nhất trong đánh giá, với mã từ 0 đến 4, là bicycle (xe đạp), car (ô tô), motorcycle (xe máy), bus (xe buýt) và truck (xe tải). Trong một chuỗi, cùng một phương tiện cần duy trì cùng ID ở các khung hình mà nó được quan sát. ID chỉ có ý nghĩa trong phạm vi chuỗi, không được xem là định danh toàn cục giữa các camera.
+
+Dữ liệu được lưu ở độ phân giải gốc và giữ thứ tự thời gian. Khi đưa vào detector, ảnh được thay đổi kích thước theo thiết lập của từng mô hình; tọa độ hộp dự đoán được quy đổi trở lại ảnh gốc trước khi ghép cặp và đánh giá. Với nhãn YOLO, tọa độ tâm và kích thước hộp được chuẩn hóa theo chiều rộng và chiều cao ảnh; với nhãn MOT, tọa độ được giữ theo pixel cùng chỉ số khung hình và ID. Hai cách biểu diễn cho phép sử dụng cùng tập dữ liệu để đánh giá phát hiện và theo vết mà không làm mất quan hệ thời gian giữa các quan sát. Nhóm không áp dụng tăng cường ngẫu nhiên lên dữ liệu kiểm thử.
+
+\subsection{Dữ liệu bổ trợ VisDrone và phân chia thực nghiệm}
+\label{sec:visdrone}
+
+VisDrone2019-DET và VisDrone2019-MOT được sử dụng để khảo sát khả năng thích nghi với góc nhìn UAV \cite{zhu2022visdrone,wen2019visdronemot}. DET cung cấp ảnh tĩnh có hộp bao, MOT cung cấp chuỗi khung hình có định danh. Nhóm tinh chỉnh ba detector trên 6.414 ảnh DET train sau khi loại 57 ảnh trùng nguồn với MOT val/test-dev; 548 ảnh DET val được dùng để chọn checkpoint. Tập MOT val gồm 7 chuỗi, 2.846 khung hình dùng để dò ngưỡng; MOT test-dev gồm 17 chuỗi, 6.635 khung hình dùng để đánh giá. Tập DET test-dev gồm 1.610 ảnh phục vụ phép so sánh checkpoint. Nhãn detector gồm 10 lớp, trong khi đánh giá MOT theo năm lớp pedestrian, car, van, truck và bus. Khi chuyển sang camera giao thông, lớp car và van được gộp thành car, motor được ánh xạ thành motorcycle, và chỉ giữ năm lớp phương tiện chung.
+
+Khác với bộ dữ liệu camera giao thông, VisDrone có mật độ đối tượng lớn và nhiều hộp rất nhỏ: trên MOT test-dev, trung bình 46,4 hộp mỗi khung hình và 47,8\% hộp có diện tích dưới $32^2$ pixel, trong khi ở 200 đoạn camera giao thông tỉ lệ này dưới 0,1\%. Các hộp được cắt về biên ảnh, loại hộp không hợp lệ và chuyển sang định dạng phù hợp từng detector; vùng ignored được giữ riêng để đánh giá. Cấu hình huấn luyện và đường cong hội tụ được trình bày ở Phụ lục~\ref{app:huan-luyen}. Bộ 200 đoạn video này không tham gia quá trình tinh chỉnh hay lựa chọn checkpoint, nhằm kiểm tra hiệu năng trên miền đích.
+
+\subsection{Dữ liệu ảnh biển số}
+\label{sec:du-lieu-bien-so}
+
+\paragraph{Dữ liệu huấn luyện mô hình tìm biển số.} Nhóm gộp hai bộ ảnh biển số Việt Nam công khai trên Kaggle \cite{tanhphp2026plates,topkek2024plates}, đều có nhãn hộp bao dạng YOLO. Tất cả nhãn được quy về một lớp duy nhất là biển số và 49 ảnh trùng nhau được loại bỏ. Phần kiểm thử có sẵn của hai bộ được giữ riêng; các ảnh còn lại được chia ngẫu nhiên, khoảng 90\% để huấn luyện và 10\% để kiểm định (Bảng~\ref{tab:du-lieu-tim-bien}). Mô hình được huấn luyện 60 epoch từ trọng số YOLO11s có sẵn, với ảnh đầu vào $640\times640$ và batch 32.
+
+\begin{table}[H]
+  \centering\small
+  \caption{Dữ liệu huấn luyện mô hình tìm biển số.}
+  \label{tab:du-lieu-tim-bien}
+  \setlength{\tabcolsep}{3.5pt}
+  \begin{tabular}{@{}llccc@{}}
+    \toprule
+    Nguồn & Giấy phép & Huấn luyện & Kiểm định & Kiểm thử\\
+    \midrule
+    Vietnamese license plates \cite{tanhphp2026plates} & Apache 2.0 & 1.952 & 229 & 73\\
+    Vietnamese License Plates Detection \cite{topkek2024plates} & MIT & 4.531 & 489 & 8\\
+    \midrule
+    Tổng số ảnh (số biển) & & 6.483 (7.961) & 718 (865) & 81 (102)\\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+Trên tập kiểm định, mô hình đạt mAP50 99,3\% và mAP50-95 87,1\%. Khoảng 7\% ảnh kiểm định gần giống ảnh huấn luyện, nên cần xem cả kết quả kiểm thử ở mục~\ref{sec:e5}. Quá trình huấn luyện được trình bày ở Phụ lục~\ref{app:huan-luyen}.
+
+\paragraph{Dữ liệu đánh giá bước đọc biển số.} Bước đọc biển số được kiểm tra riêng trên bộ \nolinkurl{vietnamese-license-plate-ocr-244} \cite{ntrthanh2026plates}, gồm 244 ảnh biển số Việt Nam đã cắt sẵn. Bộ này không dùng để huấn luyện và cần xin quyền truy cập, vì biển số có thể giúp nhận ra phương tiện. Mỗi ảnh có nhãn là chuỗi ký tự của biển. Bộ gồm 80 ảnh biển một dòng và 164 ảnh biển hai dòng, gồm cả biển ô tô và xe máy. Khi so khớp, dấu gạch, dấu chấm và khoảng trắng được bỏ qua; một biển chỉ được tính là đúng khi khớp toàn bộ ký tự.
+
+Hình~\ref{fig:anh-bien-so} cho thấy các tình huống thường gặp. Phần lớn biển gần như thẳng, góc nghiêng của dòng chữ có trung vị khoảng 1,7°; 39 ảnh nghiêng từ 5° trở lên và ảnh nghiêng nhất khoảng 31°, vì vậy cần bước xoay thẳng ở mục~\ref{sec:pp-bien-so}.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.62\linewidth]{hinh/du-lieu/anh_bien_so.jpg}
+  \caption{Ảnh biển thẳng (trên), nghiêng (giữa) và khó đọc (dưới); hai số cuối bị che.}
+  \label{fig:anh-bien-so}
+\end{figure}
+
+
+
+\section{Phương pháp đề xuất}
+\label{sec:phuong-phap}
+
+\subsection{Quy trình tổng thể}
+\label{sec:pipeline}
+
+Đồ án sử dụng phương pháp theo vết dựa trên phát hiện đã nêu ở mục~\ref{sec:bai-toan}. Với mỗi khung hình, detector trả về hộp bao, lớp phương tiện và điểm tin cậy. ByteTrack nhận các phát hiện theo thứ tự thời gian, dự đoán vị trí của các quỹ đạo đang tồn tại bằng bộ lọc Kalman, ghép cặp với hai nhóm phát hiện theo điểm tin cậy và cập nhật định danh. Kết quả gồm lớp, hộp bao và ID của từng đối tượng, từ đó hình thành quỹ đạo phục vụ phân tích giao thông. Trong ứng dụng, vùng ảnh của các xe đang được theo vết còn được đưa qua bước nhận dạng biển số, và chuỗi đọc được gắn với ID của xe.
+
+Để chọn cấu hình, ba detector được đánh giá trên cùng bộ dữ liệu camera giao thông và cùng năm lớp phương tiện. ByteTrack là thuật toán theo vết dùng chung cho các phép so sánh detector, sau đó được đối chiếu với DeepSORT và OC-SORT. Mỗi video được xử lý độc lập; các phát hiện có điểm thấp được giữ lại để không loại bỏ trước những quan sát có ích cho tầng ghép thứ hai. Hình~\ref{fig:pipeline} mô tả quy trình đánh giá và khai thác kết quả.
+
+\begin{figure}[!htbp]
+  \centering
+  \begin{tikzpicture}[font=\footnotesize, node distance=5.5mm and 9mm,
+      box/.style={draw, rounded corners=2pt, align=flush center, fill=black!4, text width=4.15cm, minimum height=8mm},
+      arr/.style={-{Stealth[length=2mm]}, thick}]
+    \node[box] (src) {Video camera giao thông};
+    \node[box, below=of src] (det) {Phát hiện phương tiện};
+    \node[box, below=of det] (trk) {Theo vết phương tiện};
+    \node[box, below=of trk] (out) {Hộp bao, lớp, ID\\và quỹ đạo};
+    \node[box, left=of out] (eva) {Đánh giá\\với nhãn chuẩn};
+    \node[box, right=of out] (app) {Thống kê, tra cứu\\và xuất báo cáo};
+    \node[box, right=of trk] (plt) {Nhận dạng biển số};
+    \draw[arr] (src) -- (det);
+    \draw[arr] (det) -- (trk);
+    \draw[arr] (trk) -- (out);
+    \draw[arr] (out) -- (eva);
+    \draw[arr] (out) -- (app);
+    \draw[arr] (trk) -- (plt);
+    \draw[arr] (plt) -- (app);
+  \end{tikzpicture}
+  \caption{Quy trình phát hiện, theo vết phương tiện và nhận dạng biển số trên video camera giao thông.}
+  \label{fig:pipeline}
+\end{figure}
+
+\subsection{Cấu hình ba mô hình phát hiện}
+\label{sec:detector}
+
+Ba detector ở mục~\ref{sec:tq-detector} được sử dụng trước hết với trọng số tiền huấn luyện trên COCO; các phiên bản tinh chỉnh trên VisDrone-DET được sử dụng trong thí nghiệm bổ trợ. Bảng~\ref{tab:detector} trình bày cấu hình được dùng thực tế; đây là so sánh giữa các cấu hình triển khai, không phải phép thử giữ nguyên độ phân giải để chỉ đo ảnh hưởng kiến trúc.
+
+\begin{table}[!htbp]
+  \centering
+  \caption{So sánh kiến trúc và chi phí tính toán của ba detector.}
+  \label{tab:detector}
+  \small
+  \begin{tabularx}{\textwidth}{@{}lCCC@{}}
+    \toprule
+    & \textbf{Faster R-CNN} & \textbf{YOLO11m} & \textbf{RF-DETR-M}\\
+    \midrule
+    Họ kiến trúc & Hai giai đoạn & Một giai đoạn & Transformer end-to-end\\
+    Backbone & ResNet-50 + FPN & CSP (C3k2, C2PSA) & ViT với tiền huấn luyện DINOv2\\
+    Kích thước ảnh vào & 800--1333 & 640 & 576\\
+    Cần NMS & Có & Có & Không\\
+    Số tham số (M) & 43,3 & 20,1 & 33,4\\
+    GFLOPs / khung hình & 745,5 & 40,7 & 78,4\\
+    FPS detector & 5,24 & 34,45 & 15,71\\
+    \bottomrule
+  \end{tabularx}
+  \nguon{GFLOPs được tính với quy ước 2 FLOPs/phép nhân-cộng, trung bình có trọng số theo độ phân giải ảnh; không lấy từ benchmark nhà phát triển. FPS của trọng số COCO trên camera giao thông được đo riêng ở khâu phát hiện, batch 1, NVIDIA RTX 3060.}
+\end{table}
+
+\textit{Faster R-CNN.} Nhóm dùng bản Faster R-CNN ResNet-50 FPN v2 của torchvision; khi tinh chỉnh trên VisDrone, đầu phân loại được thay thành 11 đầu ra gồm nền và 10 lớp. Ảnh được giữ tỉ lệ, đưa cạnh ngắn về 800 pixel và chặn cạnh dài ở 1.333 pixel. Độ phân giải này có thể giữ nhiều chi tiết cho đối tượng nhỏ, nhưng làm tăng chi phí tính toán.
+
+\textit{YOLO11m.} Ảnh được đệm giữ tỉ lệ về kích thước 640; bước NMS khử hộp trùng với ngưỡng IoU 0,7. Khi lưu cache, mô hình cho phép tối đa 1.000 hộp mỗi ảnh. Cấu hình này ưu tiên thông lượng, song việc thu nhỏ ảnh có thể làm mất tín hiệu của các đối tượng rất nhỏ.
+
+\textit{RF-DETR-M.} Cấu hình Medium suy luận ở 576 pixel và giới hạn 300 phát hiện. Nhóm tinh chỉnh cấu hình Medium có sẵn, không tìm kiếm lại kiến trúc.
+
+\subsection{Lựa chọn thuật toán theo vết}
+\label{sec:chon-tracker}
+
+Ứng dụng hỗ trợ cả năm thuật toán ở mục~\ref{sec:tracker}. Khi đánh giá trên VisDrone với YOLO11m tinh chỉnh, BoT-SORT đạt HOTA 51,67\%, cao hơn mức 47,09\% của ByteTrack, nhưng cần thêm mạng Re-ID và bước bù chuyển động camera nên chi phí xử lý lớn hơn. Vì ứng dụng chủ yếu dùng với camera cố định và cần dành tài nguyên cho nhận dạng biển số, báo cáo tập trung vào ByteTrack; trên bộ dữ liệu camera giao thông, thuật toán này được so sánh trực tiếp với DeepSORT và OC-SORT ở Chương~\ref{chap:thuc-nghiem}.
+
+\subsection{Nhận dạng biển số}
+\label{sec:pp-bien-so}
+
+Biển số được tìm bằng mô hình YOLO11s một lớp do nhóm huấn luyện trên ảnh biển số Việt Nam (mục~\ref{sec:du-lieu-bien-so}), chạy bên trong hộp bao của từng xe. Vùng biển số cắt ra được đọc bằng hai mô hình PP-OCRv5 bản \textit{mobile} của PaddleOCR \cite{cui2025paddleocr}. Hai mô hình đọc chữ dùng trọng số có sẵn, không huấn luyện lại; nhóm xây dựng các bước xử lý xung quanh chúng:
+\begin{enumerate}
+  \setlength{\itemsep}{0pt}
+  \item \textit{Tiền xử lý.} Ảnh biển số được phóng to; nếu lần đọc đầu không cho kết quả hợp lệ, ảnh được tăng tương phản rồi đọc lại.
+  \item \textit{Tìm dòng chữ.} Mô hình phát hiện cho xác suất thuộc vùng chữ của từng pixel theo phương pháp DB \cite{liao2020db}. Mỗi vùng chữ liền nhau được bao bằng hình chữ nhật xoay có diện tích nhỏ nhất, rồi nới rộng một khoảng $\delta = \rho A / L$ ở mỗi phía, với $A$ và $L$ là diện tích và chu vi của khung, $\rho = 1{,}5$.
+  \item \textit{Xoay thẳng.} Từ bốn góc của khung xoay, phép biến đổi phối cảnh đưa dòng chữ về phương ngang. Bước này cần thiết vì biển số trên video thường nghiêng theo hướng xe và góc đặt camera.
+  \item \textit{Nhận dạng ký tự.} Từng dòng được đọc riêng và ghép theo thứ tự từ trên xuống, nên xử lý được cả biển một dòng và hai dòng.
+  \item \textit{Sửa theo luật.} Chuỗi đọc được đối chiếu với các dạng biển số Việt Nam để sửa ký tự nhầm và đánh dấu kết quả không hợp lệ.
+\end{enumerate}
+
+\noindent\textbf{Luật biển số Việt Nam.}\quad Mô hình đọc chữ thường nhầm các ký tự có hình dạng gần giống nhau, như 0 với O hay 8 với B. Trên biển số, mỗi vị trí chỉ nhận chữ hoặc số, nên có thể sửa nhiều lỗi loại này mà không cần huấn luyện lại. Nhóm xây dựng bộ luật từ các thông tư của Bộ Công an \cite{tt58,tt24,tt79} và bổ sung dạng biển quân đội. Bảng~\ref{tab:dang-bien} liệt kê các dạng được chấp nhận, gồm cả biển cũ còn lưu hành.
+
+\begin{table}[H]
+\centering\small
+\caption{Các dạng biển số được bộ luật chấp nhận.}
+\label{tab:dang-bien}
+\setlength{\tabcolsep}{2.4pt}
+\begin{tabular}{@{}lll@{}}
+\toprule
+Loại biển & Cấu trúc & Ví dụ \\
+\midrule
+Ô tô & mã tỉnh + 1 chữ + 4--5 số & 30F 256.58 \\
+Xe máy & mã tỉnh + 1 chữ, 1 số + 4--5 số & 29-K6 447.43 \\
+Xe máy, sê-ri hai chữ & mã tỉnh + 2 chữ + 5 số & 29-AB 123.45 \\
+Sê-ri đặc biệt (LD, KT, DA, \dots) & mã tỉnh + 2 chữ + 4--5 số & 20LD 226.22 \\
+Xe máy điện, máy kéo & mã tỉnh + MĐ hoặc MK, 1 số + 5 số & 29-MĐ5 123.45 \\
+Xe nước ngoài & mã tỉnh + 3 số + NG/QT/CV/NN + 2--3 số & 80-441-NG-02 \\
+Quân đội & 2 chữ ký hiệu đơn vị + 4 số & TM 12-34 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Sau khi bỏ dấu gạch, dấu chấm và khoảng trắng, chuỗi được xử lý như sau:
+\begin{itemize}
+  \setlength{\itemsep}{0pt}
+  \item \textit{Chọn dạng} theo độ dài chuỗi và các chữ ở phần sê-ri.
+  \item \textit{Sửa theo vị trí.} Ở vị trí số, O, D, Q, U đổi thành 0; I, L, J thành 1; Z thành 2; A thành 4; S thành 5; G thành 6; T thành 7; B thành 8. Ở vị trí chữ, phép đổi ngược lại được dùng, ví dụ 8 thành B và 0 thành D.
+  \item \textit{Kiểm tra.} Mã tỉnh phải nằm trong danh sách mã đang dùng từ 11 đến 99, chữ sê-ri phải thuộc bộ chữ được phép. Chuỗi không khớp dạng nào thì được giữ nguyên và đánh dấu không hợp lệ.
+\end{itemize}
+Ví dụ, chuỗi \texttt{3O82S658} có tám ký tự nên ứng với biển ô tô: O ở mã tỉnh đổi thành 0, 8 ở sê-ri thành B và S ở phần số thành 5, cho kết quả 30B~256.58. Luật chỉ thay thế ký tự, không thêm hoặc bớt, nên không khắc phục được trường hợp đọc thiếu ký tự hoặc nhầm giữa hai chữ số. Tác dụng của luật được đo ở mục~\ref{sec:e5}.
+
+Khi chạy trên video, kết quả của nhiều khung hình được tổng hợp cho từng xe; cơ chế này và cách phân bổ chi phí xử lý được trình bày ở mục~\ref{sec:app-bien-so}.
+
+\section{Thiết kế thực nghiệm}
+\label{sec:thiet-ke}
+
+Thực nghiệm gồm năm kịch bản trong Bảng~\ref{tab:kich-ban}: ba kịch bản đầu khảo sát detector và trọng số, hai kịch bản sau phục vụ việc chọn thuật toán theo vết và công cụ đọc biển số cho ứng dụng.
+
+\begin{table}[H]
+  \centering\small
+  \caption{Các kịch bản thực nghiệm.}
+  \label{tab:kich-ban}
+  \begin{tabularx}{\linewidth}{@{}l>{\raggedright\arraybackslash}p{3.7cm}>{\raggedright\arraybackslash}X>{\raggedright\arraybackslash}p{4.6cm}@{}}
+    \toprule
+    & Dữ liệu & Phương pháp & Mục đích\\
+    \midrule
+    E1 & 200 đoạn video camera giao thông & Ba detector COCO + ByteTrack & Đánh giá cơ sở trên dữ liệu tự xây dựng\\
+    E2 & VisDrone DET/MOT & Ba detector tinh chỉnh + ByteTrack & Khảo sát khả năng thích nghi trên miền UAV\\
+    E3 & Như E1 & Ba detector tinh chỉnh VisDrone + ByteTrack & Đo thay đổi khi chuyển miền, đối chiếu E1\\
+    E4 & Như E1 & Ba detector COCO, mỗi mô hình ghép ByteTrack, DeepSORT và OC-SORT & Chọn tổ hợp phát hiện -- theo vết\\
+    E5 & 244 ảnh biển số Việt Nam & PaddleOCR, fast-plate-ocr, EasyOCR, Tesseract & Chọn công cụ đọc biển số, đo tác dụng của luật\\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+E1 và E3 dùng cùng dữ liệu, quy ước lớp và cấu hình ByteTrack trong Bảng~\ref{tab:bytetrack}, chỉ thay trọng số detector. E2 chọn checkpoint trên DET val, chọn ngưỡng trên MOT val và đánh giá trên MOT test-dev; kết quả của E2 không được so sánh trực tiếp với các kịch bản khác do khác dữ liệu và tập lớp. E4 dùng ngưỡng mặc định của ứng dụng, thấp hơn E1, nên hai bộ kết quả cũng không được so sánh trực tiếp.
+
+Các kịch bản E1--E4 dùng ByteTrack với cấu hình trong Bảng~\ref{tab:bytetrack}. Riêng E4 so sánh thêm DeepSORT và OC-SORT.
+
+\begin{table}[H]
+  \centering\small
+  \caption{Cấu hình ByteTrack trong các kịch bản.}
+  \label{tab:bytetrack}
+  \begin{tabular}{@{}llccl@{}}
+    \toprule
+    Tham số & Ký hiệu & E1, E3 & E4 & Vai trò\\
+    \midrule
+    Ngưỡng tin cậy cao & $\tau_{\text{high}}$ & 0,5 & 0,35 & Chọn phát hiện cho tầng ghép thứ nhất\\
+    Ngưỡng tin cậy thấp & $\tau_{\text{low}}$ & 0,1 & 0,1 & Giữ phát hiện cho tầng ghép thứ hai\\
+    Ngưỡng tạo quỹ đạo & $\tau_{\text{new}}$ & 0,6 & 0,45 & Hạn chế tạo quỹ đạo giả\\
+    Ngưỡng chi phí ghép & $\theta$ & 0,8 & 0,8 & Giới hạn chi phí ghép tầng đầu\\
+    Bộ đệm mất dấu & & 30 & 30 & Thời gian giữ quỹ đạo mất dấu\\
+    \bottomrule
+  \end{tabular}
+  \nguon{E2 xuất phát từ cấu hình của E1 và chọn lại ngưỡng cao trên MOT val. Các ngưỡng chưa được tối ưu riêng cho camera giao thông.}
+\end{table}
+
+\section{Phương pháp đánh giá}
+\label{sec:chi-so}
+
+Chất lượng phát hiện được tính bằng pycocotools theo quy ước COCO \cite{lin2014coco}. mAP50-95 là AP trung bình qua mười ngưỡng IoU từ 0,50 đến 0,95 và các lớp được đánh giá; mAP50 chỉ dùng IoU 0,50.
+
+Với theo vết, chỉ số chính là HOTA \cite{luiten2021hota}. Tại mỗi ngưỡng định vị $\alpha$, HOTA là trung bình hình học của độ chính xác phát hiện và độ chính xác liên kết:
+\begin{gather}
+  \mathrm{HOTA}_\alpha=\sqrt{\mathrm{DetA}_\alpha\cdot\mathrm{AssA}_\alpha},\qquad
+  \mathrm{DetA}_\alpha=\frac{|\mathrm{TP}|}{|\mathrm{TP}|+|\mathrm{FN}|+|\mathrm{FP}|},\label{eq:hota}\\
+  \mathrm{AssA}_\alpha=\frac{1}{|\mathrm{TP}|}\sum_{c\in \mathrm{TP}}\frac{|\mathrm{TPA}(c)|}{|\mathrm{TPA}(c)|+|\mathrm{FNA}(c)|+|\mathrm{FPA}(c)|},\label{eq:assa}
+\end{gather}
+và HOTA là trung bình của $\mathrm{HOTA}_\alpha$ trên 19 ngưỡng $\alpha$ từ 0,05 đến 0,95. Hai chỉ số bổ sung là MOTA \cite{bernardin2008clear} và IDF1 \cite{ristani2016idf1}:
+\begin{equation}
+  \mathrm{MOTA}=1-\frac{\sum_t(\mathrm{FN}_t+\mathrm{FP}_t+\mathrm{IDSW}_t)}{\sum_t \mathrm{GT}_t},\qquad
+  \mathrm{IDF1}=\frac{2\,\mathrm{IDTP}}{2\,\mathrm{IDTP}+\mathrm{IDFP}+\mathrm{IDFN}}.\label{eq:mota-idf1}
+\end{equation}
+
+MOTA có thể âm khi tổng lỗi vượt số hộp chuẩn, còn IDF1 phản ánh khả năng giữ định danh trên toàn chuỗi. IDSW là số lần đổi định danh; MT và ML là tỉ lệ quỹ đạo chuẩn được theo vết trong hơn 80\% và dưới 20\% thời gian tồn tại. Các chỉ số được tính bằng TrackEval \cite{luiten2020trackeval} theo từng lớp, rồi tổng hợp theo hai cách. \textit{Trung bình lớp} coi năm lớp quan trọng như nhau, nên cho thấy cả chất lượng ở lớp hiếm. \textit{Gộp} tính theo số hộp, nên phản ánh chất lượng chung khi sử dụng. E1--E3 dùng trung bình lớp, E4 dùng điểm gộp. Trên VisDrone, hộp có hơn 50\% diện tích nằm trong vùng ignored bị loại trước khi đánh giá.
+
+Với biển số, \textit{tỉ lệ đúng cả biển} chỉ tính một biển là đúng khi khớp mọi ký tự, sau khi bỏ dấu gạch, dấu chấm và khoảng trắng. \textit{Tỉ lệ lỗi ký tự} (CER) là số ký tự phải sửa, thêm hoặc bớt chia cho tổng số ký tự chuẩn.
