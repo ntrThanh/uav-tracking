@@ -1,3 +1,4 @@
+% !TeX root = ../main.tex
 \chapter{ĐỐI TƯỢNG VÀ PHƯƠNG PHÁP NGHIÊN CỨU}
 \label{chap:phuong-phap}
 
@@ -9,7 +10,7 @@
 \subsection{Dữ liệu camera giao thông do nhóm xây dựng}
 \label{sec:du-lieu-camera}
 
-Để đánh giá hệ thống trong điều kiện sử dụng thực tế, nhóm xây dựng bộ \nolinkurl{clips-tests-annotations} và công bố trên Hugging Face \cite{cctv2026dataset}. Đơn vị dữ liệu là một chuỗi video ngắn, thay vì một khung hình độc lập, nhằm giữ thông tin chuyển động và định danh. Nguồn gồm 200 đoạn video ngắn do nhóm thu thập từ camera giao thông và hai video giám sát dài: \nolinkurl{ChoOMon_test2} quay tại một khu chợ và một bản ghi luồng RTSP từ camera giao thông. Các đoạn ngắn có độ phân giải 1920$\times$1080; bản ghi RTSP có độ phân giải 2688$\times$1520. Hình~\ref{fig:khung-hinh} giới thiệu một số khung hình trong bộ dữ liệu.
+Để đánh giá hệ thống trong điều kiện sử dụng thực tế, nhóm xây dựng bộ \nolinkurl{clips-tests-annotations} và công bố trên Hugging Face \cite{cctv2026dataset}. Đơn vị dữ liệu là một chuỗi video ngắn, thay vì một khung hình độc lập, nhằm giữ thông tin chuyển động và định danh. Nguồn gồm 200 đoạn video ngắn do nhóm thu thập từ camera giao thông và hai video giám sát dài: một video quay tại khu chợ và một bản ghi luồng RTSP từ camera giao thông. Các đoạn ngắn có độ phân giải 1920$\times$1080; bản ghi RTSP có độ phân giải 2688$\times$1520. Hình~\ref{fig:khung-hinh} giới thiệu một số khung hình trong bộ dữ liệu.
 
 \begin{figure}[!htbp]
   \centering
@@ -38,7 +39,7 @@ Quy trình xây dựng gồm ba bước. Thứ nhất, mỗi video được lấ
     Tự động, cả 202 chuỗi   & 132.731 & 5.741 & 427   & 69.527 & 50.839 & 1.815 & 10.123\\
     \bottomrule
   \end{tabular*}
-  \nguon{200 đoạn ngắn có 16.000 khung hình; cả 202 chuỗi có 18.472 khung hình (thêm 973 khung hình của \nolinkurl{ChoOMon_test2} và 1.499 khung hình của bản ghi RTSP). Số box theo lớp.}
+  \nguon{200 đoạn ngắn có 16.000 khung hình; cả 202 chuỗi có 18.472 khung hình (thêm 973 khung hình của video khu chợ và 1.499 khung hình của bản ghi RTSP). Số box theo lớp.}
 \end{table}
 
 Bảng~\ref{tab:du-lieu-camera} cho thấy bước rà soát thay đổi đáng kể bộ nhãn. Số hộp tăng 24\%, chủ yếu ở xe máy (từ 47.208 lên 75.683 hộp), vì mô hình tự động thường bỏ sót xe máy nhỏ, bị che hoặc đi sát nhau. Số quỹ đạo giảm từ 5.494 xuống 3.447 do các đoạn bị đứt của cùng một xe được nối lại. Phần lớn hộp truck được chuyển sang lớp khác (từ 9.727 còn 1.147), cho thấy mô hình COCO thường nhận nhầm xe bán tải và xe khách nhỏ là truck. Hình~\ref{fig:du-lieu-camera} minh họa trên cùng một khung hình: nhãn tự động bỏ sót ba xe máy, bản rà soát đã bổ sung. Vì nhãn được rà soát từ đầu ra của một mô hình COCO, cách vẽ hộp và chia lớp vẫn có thể nghiêng về các mô hình COCO; điểm này được xét khi diễn giải kết quả ở mục~\ref{sec:camera-duong-pho}.
@@ -47,7 +48,7 @@ Bảng~\ref{tab:du-lieu-camera} cho thấy bước rà soát thay đổi đáng 
   \centering
   \begin{minipage}[t]{0.61\linewidth}\centering
   \vspace{0pt}\Hinh{hinh/du-lieu/nhan_tu_dong_va_ra_soat.jpg}{\linewidth}
-  \caption{Cùng một khung hình (\nolinkurl{clip_001}, khung 1) với nhãn tự động YOLO26n (trái, 9 hộp) và nhãn đã rà soát (phải, 12 hộp). Màu theo lớp: xanh dương là car, vàng là motorcycle, xanh lục là truck; số trước tên lớp là ID quỹ đạo.}
+  \caption{Cùng một khung hình với nhãn tự động YOLO26n (trái, 9 hộp) và nhãn đã rà soát (phải, 12 hộp). Màu theo lớp: xanh dương là car, vàng là motorcycle, xanh lục là truck; số trước tên lớp là ID quỹ đạo.}
   \label{fig:du-lieu-camera}
   \end{minipage}\hfill
   \begin{minipage}[t]{0.36\linewidth}\centering
@@ -57,15 +58,15 @@ Bảng~\ref{tab:du-lieu-camera} cho thấy bước rà soát thay đổi đáng 
   \end{minipage}
 \end{figure}
 
-Tính trên bộ nhãn đã rà soát, mỗi đoạn có trung bình 80 khung hình và khoảng 17,2 quỹ đạo; mỗi khung hình có trung bình 9,61 hộp bao. Hình~\ref{fig:phan-bo-lop} so sánh phân bố lớp trước và sau rà soát. Hai lớp car và motorcycle chiếm khoảng 96,5\% tổng số hộp. Cụ thể, motorcycle chiếm 49,2\%, car chiếm 47,3\%, bus chiếm 2,0\%, bicycle chiếm 0,8\% và truck chiếm 0,7\%. Sự mất cân bằng này phản ánh phân bố trong tập mẫu quan sát được, không phải ước lượng tỷ lệ phương tiện của toàn bộ giao thông Việt Nam. Đặc biệt, các lớp ít mẫu có thể tạo ra chỉ số đánh giá biến động mạnh; vì vậy cần xem thêm kết quả theo từng lớp.
+Tính trên bộ nhãn đã rà soát, mỗi đoạn có trung bình 80 khung hình và khoảng 17,2 quỹ đạo; mỗi khung hình có trung bình 9,61 hộp bao. Hình~\ref{fig:phan-bo-lop} so sánh phân bố lớp trước và sau rà soát. Hai lớp car và motorcycle chiếm khoảng 96,5\% tổng số hộp. Cụ thể, motorcycle chiếm 49,2\%, car chiếm 47,3\%, bus chiếm 2,0\%, bicycle chiếm 0,8\% và truck chiếm 0,7\%. Sự mất cân bằng này phản ánh phân bố trong tập mẫu quan sát được, không phải ước lượng tỉ lệ phương tiện của toàn bộ giao thông Việt Nam. Đặc biệt, các lớp ít mẫu có thể tạo ra chỉ số đánh giá biến động mạnh; vì vậy cần xem thêm kết quả theo từng lớp.
 
 
 \subsubsection*{Kiểm tra tính nhất quán của nhãn}
-Trước khi đánh giá, nhóm kiểm tra tính nhất quán của toàn bộ nhãn. Cả 202 chuỗi có số ảnh bằng số tệp nhãn YOLO, số hộp mỗi khung hình trong nhãn YOLO khớp với \texttt{gt.txt}, mọi tọa độ nằm trong ảnh, và số khung hình, số hộp khớp với tệp thống kê đi kèm. Kiểm tra phát hiện ba lỗi nhỏ: 4 hộp mang ID $-1$ trong nhãn tự động của \nolinkurl{ChoOMon_test2}, một ID xuất hiện hai lần trong cùng khung hình của bản rà soát (\nolinkurl{clip_032}, khung 44) và 5 khung hình không có nhãn. Khi đánh giá theo vết, hộp có ID âm bị loại và với ID trùng chỉ giữ hộp đầu tiên; đánh giá phát hiện vẫn dùng mọi hộp. Do đó số hộp dùng cho đánh giá theo vết là 153.816.
+Trước khi đánh giá, nhóm kiểm tra tính nhất quán của toàn bộ nhãn. Cả 202 chuỗi có số ảnh bằng số tệp nhãn YOLO, số hộp mỗi khung hình trong nhãn YOLO khớp với \texttt{gt.txt}, mọi tọa độ nằm trong ảnh, và số khung hình, số hộp khớp với tệp thống kê đi kèm. Kiểm tra phát hiện ba lỗi nhỏ: 4 hộp mang ID $-1$ trong nhãn tự động của video khu chợ, một ID xuất hiện hai lần trong cùng khung hình của bản rà soát và 5 khung hình không có nhãn. Khi đánh giá theo vết, hộp có ID âm bị loại và với ID trùng chỉ giữ hộp đầu tiên; đánh giá phát hiện vẫn dùng mọi hộp. Do đó số hộp dùng cho đánh giá theo vết là 153.816.
 
 Ngoài ra, 14 quỹ đạo trong bản rà soát còn mang nhiều hơn một nhãn lớp. Bộ đánh giá tính riêng từng lớp nên đếm các quỹ đạo này nhiều lần, dẫn tới 3.462 quỹ đạo chuẩn thay vì 3.447 như trong Bảng~\ref{tab:du-lieu-camera}. Đây là lỗi nhãn còn sót, chiếm khoảng 0,4\% số quỹ đạo, và cần được sửa trong phiên bản dữ liệu sau.
 
-Bộ dữ liệu được dùng cho hai mục đích: 200 đoạn đã rà soát là tập đánh giá chính và cũng là miền đích của phép so sánh chéo miền ở mục~\ref{sec:camera-duong-pho}, còn video \nolinkurl{ChoOMon_test2} để minh họa ứng dụng ở mục~\ref{sec:app-cho-o-mon}. Bộ này không được dùng để huấn luyện hoặc chọn tham số.
+Bộ dữ liệu được dùng cho hai mục đích: 200 đoạn đã rà soát là tập đánh giá chính và cũng là miền đích của phép so sánh chéo miền ở mục~\ref{sec:camera-duong-pho}, còn video khu chợ được dùng để minh họa ứng dụng ở mục~\ref{sec:app-cho-o-mon}. Bộ này không được dùng để huấn luyện hoặc chọn tham số.
 
 \subsection{Quy ước nhãn và tiền xử lý dữ liệu camera giao thông}
 \label{sec:quy-uoc-nhan}
@@ -112,7 +113,7 @@ Hình~\ref{fig:anh-bien-so} cho thấy các tình huống thường gặp. Phầ
 \begin{figure}[H]
   \centering
   \includegraphics[width=0.62\linewidth]{hinh/du-lieu/anh_bien_so.jpg}
-  \caption{Ảnh biển thẳng (trên), nghiêng (giữa) và khó đọc (dưới); hai số cuối bị che.}
+  \caption{Ảnh biển thẳng (trên), nghiêng (giữa) và khó đọc (dưới).}
   \label{fig:anh-bien-so}
 \end{figure}
 
@@ -234,6 +235,191 @@ Sau khi bỏ dấu gạch, dấu chấm và khoảng trắng, chuỗi được x
 Ví dụ, chuỗi \texttt{3O82S658} có tám ký tự nên ứng với biển ô tô: O ở mã tỉnh đổi thành 0, 8 ở sê-ri thành B và S ở phần số thành 5, cho kết quả 30B~256.58. Luật chỉ thay thế ký tự, không thêm hoặc bớt, nên không khắc phục được trường hợp đọc thiếu ký tự hoặc nhầm giữa hai chữ số. Tác dụng của luật được đo ở mục~\ref{sec:e5}.
 
 Khi chạy trên video, kết quả của nhiều khung hình được tổng hợp cho từng xe; cơ chế này và cách phân bổ chi phí xử lý được trình bày ở mục~\ref{sec:app-bien-so}.
+
+\section{Thiết kế ứng dụng giám sát giao thông}
+\label{sec:ung-dung}
+
+Trên cơ sở phương pháp ở mục~\ref{sec:phuong-phap} và kết quả so sánh cấu hình ở Chương~\ref{chap:thuc-nghiem}, nhóm xây dựng một ứng dụng desktop giám sát giao thông. Ứng dụng nhận tệp video, luồng RTSP hoặc camera USB; phát hiện và theo vết phương tiện, đếm xe qua vạch, đọc biển số, ước lượng tốc độ khi camera đã được hiệu chỉnh, đồng thời lưu quỹ đạo cùng ảnh minh chứng để tra cứu và xuất báo cáo. Toàn bộ suy luận chạy bằng ONNX Runtime trên CPU hoặc GPU, không cần môi trường huấn luyện. Phát hiện vượt đèn đỏ chưa được hỗ trợ và được trình bày ở phần hướng phát triển. Bảng~\ref{tab:app-io} tóm tắt đầu vào và đầu ra của ứng dụng.
+
+\begin{table}[!htbp]
+  \centering\small
+  \caption{Đầu vào và đầu ra của ứng dụng giám sát giao thông.}
+  \label{tab:app-io}
+  \begin{tabularx}{\linewidth}{@{}l>{\raggedright\arraybackslash}X@{}}
+    \toprule
+    \textbf{Thành phần} & \textbf{Nội dung}\\
+    \midrule
+    \multicolumn{2}{@{}l}{\textit{Đầu vào}}\\
+    Nguồn hình & Tệp video, địa chỉ RTSP hoặc camera USB; mỗi thời điểm xử lý một phiên\\
+    Mô hình & Hai mô hình phát hiện phương tiện (camera giao thông và UAV), một mô hình phát hiện biển số và các mô hình đọc biển số, đều ở định dạng ONNX\\
+    Vạch đếm & Tùy chọn: một đoạn thẳng vẽ trên khung hình, đếm theo hai chiều\\
+    Hiệu chỉnh tốc độ & Tùy chọn: bốn góc của một hình chữ nhật trên mặt đường và kích thước thực\\
+    \midrule
+    \multicolumn{2}{@{}l}{\textit{Đầu ra}}\\
+    Xem trực tiếp & Khung hình có hộp bao, ID, biển số, tốc độ, quỹ đạo; số xe theo từng chiều\\
+    Thống kê & Biểu đồ lưu lượng theo thời gian, số xe theo loại và ba kiểu bản đồ nhiệt\\
+    Ảnh minh chứng & Ảnh xe, ảnh biển số, ảnh quỹ đạo và ảnh vượt tốc độ của từng xe\\
+    Tệp xuất & Video MP4, báo cáo Excel, CSV, JSON và tệp theo vết định dạng MOTChallenge\\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\subsection{Kiến trúc và luồng dữ liệu}
+\label{sec:app-kien-truc}
+
+Hình~\ref{fig:app-luong} mô tả luồng dữ liệu của một phiên xử lý. Khối nguồn hình giải mã video trên một luồng nền, song song với suy luận. Với tệp video, mọi khung hình được chọn đều được xử lý; với RTSP và USB, chỉ khung hình mới nhất được giữ để hình xem trước không bị trễ dần khi tốc độ xử lý thấp hơn tốc độ camera. Tham số bước nhảy $N$ cho phép xử lý một trên $N$ khung hình. Khi đó, thời gian giữ quỹ đạo mất dấu được quy đổi theo tốc độ khung hình thực tế.
+
+\begin{figure}[!htbp]
+  \centering
+\begin{tikzpicture}[font=\small, node distance=7mm and 9mm,
+    box/.style={draw, rounded corners=2pt, align=center, minimum height=11mm, text width=2.7cm, fill=black!4},
+    opt/.style={box, dashed, fill=white},
+    arr/.style={-{Stealth[length=2mm]}, thick}]
+  \node[box] (src) {Nguồn video\\hoặc camera};
+  \node[box, right=of src] (det) {Phát hiện\\phương tiện};
+  \node[box, right=of det] (trk) {Theo vết\\phương tiện};
+  \node[box, right=of trk] (spd) {Ước lượng\\tốc độ};
+  \node[opt, below=of trk] (plt) {Phát hiện\\biển số};
+  \node[opt, left=of plt] (ocr) {Đọc và sửa\\biển số};
+  \node[box, right=of plt] (sto) {Lưu trữ và\\xuất báo cáo};
+  \node[box, left=of ocr] (ui) {Giao diện\\người dùng};
+  \draw[arr] (src) -- (det);
+  \draw[arr] (det) -- (trk);
+  \draw[arr] (trk) -- (spd);
+  \draw[arr] (trk) -- (plt);
+  \draw[arr] (plt) -- (ocr);
+  \draw[arr] (spd) -- (sto);
+  \draw[arr] (ocr.south) -- ++(0,-3mm) -| ([xshift=-4mm]sto.south);
+  \draw[arr] ([xshift=4mm]sto.south) -- ++(0,-6mm) -| (ui.south);
+\end{tikzpicture}
+  \caption{Luồng dữ liệu của ứng dụng giám sát giao thông. Khối nét liền chạy trên mọi khung hình được xử lý; khối nét đứt chạy theo chu kỳ và chỉ trên một số phương tiện được chọn. Ước lượng tốc độ chỉ hoạt động khi camera đã được hiệu chỉnh.}
+  \label{fig:app-luong}
+\end{figure}
+
+Bảng~\ref{tab:app-module} tóm tắt vai trò của từng thành phần. Các thành phần giao tiếp qua một định dạng dữ liệu thống nhất nên có thể được thay thế độc lập.
+
+\begin{table}[!htbp]
+  \centering\small
+  \caption{Các thành phần chức năng của ứng dụng.}
+  \label{tab:app-module}
+  \begin{tabularx}{\linewidth}{@{}l>{\raggedright\arraybackslash}X@{}}
+    \toprule
+    Thành phần & Chức năng\\
+    \midrule
+    Thu nhận hình ảnh & Giải mã và cung cấp khung hình theo thứ tự thời gian\\
+    Phát hiện và theo vết & Định vị, phân loại phương tiện và duy trì định danh\\
+    Nhận dạng biển số & Tìm vùng biển số, đọc chữ, sửa theo luật và tổng hợp nhiều lần đọc\\
+    Đếm xe và lưu lượng & Đếm xe qua vạch theo hai chiều, thống kê theo thời gian và loại xe\\
+    Ước lượng tốc độ & Hiệu chỉnh phối cảnh và tính tốc độ từ quỹ đạo\\
+    Bản đồ nhiệt & Thống kê mật độ, lưu lượng và vùng dừng theo vị trí\\
+    Lưu trữ và xuất & Lưu phiên và ảnh minh chứng, tra cứu, xuất tệp\\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+Mỗi khung hình lần lượt đi qua các bước:
+\begin{enumerate}
+  \setlength{\itemsep}{0pt}
+  \item \textit{Phát hiện phương tiện.} Ảnh được thu về kích thước 640$\times$640, giữ tỉ lệ và đệm viền. Các lớp không được chọn bị loại trước bước NMS.
+  \item \textit{Theo vết.} Mỗi lớp phương tiện có một bộ theo vết riêng nên hai loại xe khác nhau không bị ghép chung quỹ đạo; ID là duy nhất trong phiên.
+  \item \textit{Đếm xe và ước lượng tốc độ} từ điểm tiếp đất của từng xe.
+  \item \textit{Nhận dạng biển số} theo chu kỳ, trên các xe được chọn ở mục~\ref{sec:app-bien-so}.
+  \item \textit{Lưu kết quả:} ghi quỹ đạo vào cơ sở dữ liệu, giữ ảnh xe và ảnh biển số có chất lượng tốt nhất, cập nhật hình xem trước.
+\end{enumerate}
+Việc giải mã, suy luận, ghi ảnh minh chứng và hiển thị giao diện chạy trên bốn luồng riêng. Nhờ đó giao diện vẫn phản hồi khi suy luận chậm. Phần đếm xe, thống kê, xuất văn bản và mã hóa video được viết bằng Rust và xử lý dữ liệu theo dòng, nên bộ nhớ sử dụng không tăng theo độ dài phiên.
+
+\subsection{Phát hiện và theo vết phương tiện}
+\label{sec:app-theo-vet}
+
+Ứng dụng cung cấp hai mô hình phát hiện phương tiện tương ứng với hai loại cảnh quay. YOLO11n với trọng số COCO là mặc định cho camera giao thông, với năm lớp xe đạp, ô tô, xe máy, xe buýt và xe tải; YOLO11m tinh chỉnh trên VisDrone được dùng cho video quay từ UAV. Lựa chọn này dựa trên kết quả ở mục~\ref{sec:camera-duong-pho}, trong đó trọng số tinh chỉnh trên VisDrone cho kết quả thấp hơn trọng số COCO trên camera giao thông. RF-DETR-M và Faster R-CNN được đánh giá ở Chương~\ref{chap:thuc-nghiem} nhưng chưa được tích hợp vào ứng dụng. NMS được thực hiện không phân biệt lớp với ngưỡng IoU 0,6, nên một phương tiện được dự đoán đồng thời là ô tô và xe tải chỉ giữ lại một hộp.
+
+ByteTrack là thuật toán theo vết mặc định. Theo kết quả ở mục~\ref{sec:e4}, thuật toán này nhanh nhất và theo vết xe máy tốt hơn OC-SORT khi dùng với YOLO11m, dù HOTA gộp thấp hơn 0,95 điểm. Ngưỡng tin cậy của phương tiện được đặt ở 0,1 để giữ các hộp điểm thấp cho tầng ghép thứ hai; ngưỡng cao của bộ theo vết là 0,35 và ngưỡng tạo quỹ đạo mới tương ứng là 0,45. Người dùng có thể chuyển sang SORT, DeepSORT, OC-SORT hoặc BoT-SORT trong phần cài đặt nâng cao.
+
+\subsection{Phát hiện và nhận dạng biển số}
+\label{sec:app-bien-so}
+
+Biển số được tìm bằng mô hình YOLO11s một lớp, chạy bên trong hộp bao của từng phương tiện. Để giới hạn chi phí, bước này chỉ chạy sau mỗi 5 khung hình, mỗi lượt xử lý tối đa 4 xe, ưu tiên xe lâu chưa được kiểm tra và xe có kích thước lớn hơn. Các xe có cạnh nhỏ hơn 32 pixel hoặc đã có 3 lần đọc hợp lệ liên tiếp trùng nhau được bỏ qua, nhờ đó thời gian xử lý được dành cho các xe chưa có kết quả.
+
+Vùng biển số được nới thêm 10\% mỗi phía, phóng to 3 lần rồi đi qua quy trình đọc chữ và sửa theo luật ở mục~\ref{sec:pp-bien-so}. Nếu kết quả không khớp dạng biển nào, ảnh được tăng tương phản và đọc lại. Chuỗi vẫn không hợp lệ sau lần đọc này chỉ được giữ với một nửa độ tin cậy. PaddleOCR là công cụ đọc mặc định; người dùng có thể chuyển sang fast-plate-ocr bản S hoặc XS trong phần cài đặt nâng cao.
+
+Kết quả của cùng một xe được tổng hợp trên 12 lần đọc gần nhất. Lần đọc đầu tiên được giữ tạm thời; kết quả chỉ được thay bằng một chuỗi khác khi chuỗi đó xuất hiện ít nhất 3 lần và có tổng độ tin cậy lớn hơn 1,2 lần tổng độ tin cậy của chuỗi hiện tại. Cơ chế này hạn chế việc một lần đọc sai làm thay đổi kết quả đã ổn định.
+
+\subsection{Ước lượng tốc độ}
+\label{sec:app-toc-do}
+
+Ước lượng tốc độ yêu cầu hiệu chỉnh camera. Người dùng chọn bốn góc của một hình chữ nhật trên mặt đường, sau đó nhập chiều rộng $W$ và chiều dài $L$ thực tế tính bằng mét, ví dụ dựa trên bề rộng làn hoặc vạch kẻ đường. Bốn điểm ảnh được ánh xạ tới $(0,0)$, $(W,0)$, $(W,L)$ và $(0,L)$ trên mặt đường, từ đó xác định ma trận đồng nhất (\textit{homography}) $\mathbf{H}$. Chế độ nhìn từ trên xuống hỗ trợ kiểm tra kết quả hiệu chỉnh.
+
+Điểm tiếp đất của xe được lấy là trung điểm cạnh đáy hộp bao và chỉ được ghi nhận khi nằm trong vùng hiệu chỉnh. Tọa độ ảnh ở thời điểm $t_i$ được đổi sang tọa độ mét $(X_i,Y_i)$ qua $\mathbf{H}$. Để giảm ảnh hưởng của rung hộp bao, tốc độ được tính từ hệ số góc của đường hồi quy bình phương tối thiểu trên mọi vị trí của xe trong vùng:
+\begin{equation}
+  v_X = \frac{\sum_i (t_i-\bar t)(X_i-\bar X)}{\sum_i (t_i-\bar t)^2}, \qquad
+  v_Y = \frac{\sum_i (t_i-\bar t)(Y_i-\bar Y)}{\sum_i (t_i-\bar t)^2}, \qquad
+  v = 3{,}6\sqrt{v_X^2+v_Y^2}\ \text{km/h}.
+  \label{eq:app-speed}
+\end{equation}
+Giá trị này là tốc độ trung bình của xe khi đi qua vùng đo. Một xe chỉ được đánh dấu vượt tốc độ khi có ít nhất 6 vị trí trải trên 0,4 giây; giá trị trên 250 km/h được xem là lỗi theo vết và bị loại. Khi tốc độ vượt giới hạn, mặc định là 60 km/h, ứng dụng lưu một ảnh toàn khung hình kèm ID, biển số, tốc độ và thời điểm.
+
+Độ chính xác phụ thuộc trực tiếp vào hiệu chỉnh: sai số 10\% của kích thước nhập vào dẫn đến sai số khoảng 10\% của tốc độ. Phép ánh xạ chỉ đúng với mặt đường phẳng, và với xe cao được quan sát từ góc xiên, trung điểm cạnh đáy hộp có thể lệch khỏi điểm tiếp đất thực. Vì vậy số đo chỉ có giá trị tham khảo và cần được đối chiếu với xe chạy ở tốc độ đã biết.
+
+\subsection{Đếm xe và phân tích lưu lượng}
+\label{sec:app-ban-do-nhiet}
+
+\textbf{Đếm xe qua vạch.}\quad Người dùng vẽ một đoạn thẳng cắt ngang đường. Một xe được đếm khi điểm tiếp đất đi qua đoạn thẳng và cách vạch một khoảng tối thiểu bằng 5\% chiều cao hộp bao. Điều kiện khoảng cách này loại bỏ trường hợp đếm lặp do hộp bao rung quanh vạch. Mỗi xe được đếm nhiều nhất một lần cho mỗi chiều. Kết quả được tổng hợp theo loại xe, theo chiều và theo khoảng thời gian để dựng biểu đồ lưu lượng. Vì quỹ đạo đã được lưu, người dùng có thể đổi vị trí vạch và đếm lại mà không cần xử lý lại video. Phương pháp giả định camera cố định; nếu một xe mất dấu gần vạch và nhận ID mới, lượt qua vạch đó có thể bị bỏ sót. Hình~\ref{fig:app-dem-xe} minh họa vạch đếm và biểu đồ lưu lượng tương ứng.
+
+\begin{figure}[!htbp]
+  \centering
+  \begin{subfigure}[t]{0.62\linewidth}\centering
+    \Hinh{hinh/ung-dung/dem_xe.jpg}{\linewidth}
+    \caption{Vạch đếm và số xe theo từng chiều.}
+  \end{subfigure}\\[4pt]
+  \begin{subfigure}[t]{0.98\linewidth}\centering
+    \Hinh{hinh/ung-dung/bieu_do_luu_luong.png}{\linewidth}
+    \caption{Biểu đồ xe qua vạch theo thời gian.}
+  \end{subfigure}
+  \caption{Đếm xe qua vạch trên video ở mục~\ref{sec:app-cho-o-mon}.}
+  \label{fig:app-dem-xe}
+\end{figure}
+
+\textbf{Bản đồ nhiệt.}\quad Bản đồ nhiệt được dựng từ các điểm tiếp đất đã lưu, làm mượt bằng bộ lọc Gauss và phủ lên khung hình nền của phiên. Ba kiểu phân tích gồm:
+\begin{itemize}
+  \setlength{\itemsep}{0pt}
+  \item \textit{Mật độ chiếm chỗ:} tổng thời gian xe có mặt tại mỗi vị trí, làm nổi bật khu vực đông xe và ùn tắc. Khoảng trống dài hơn 1 giây trong quỹ đạo được xem là mất dấu.
+  \item \textit{Lưu lượng:} số xe khác nhau đã đi qua mỗi vị trí; một xe dừng lâu chỉ được tính một lần.
+  \item \textit{Vùng chậm và dừng:} tương tự mật độ chiếm chỗ nhưng chỉ tính khi tốc độ tương đối $\lVert\mathbf{p}_i-\mathbf{p}_{i-1}\rVert/(h_i\,\Delta t)$ nhỏ hơn 0,3, với $h_i$ là chiều cao hộp bao. Phép chuẩn hóa này giúp ngưỡng ít phụ thuộc vào khoảng cách tới camera và không yêu cầu hiệu chỉnh tốc độ.
+\end{itemize}
+Điểm của các hộp chạm mép dưới khung hình bị loại vì không phản ánh đúng vị trí tiếp đất. Kết quả có thể được lọc theo loại xe và khoảng thời gian. Hình~\ref{fig:app-heatmap} minh họa ba kiểu bản đồ trên một phiên gồm 490 quỹ đạo trong 93 giây.
+
+\begin{figure}[!htbp]
+  \centering
+  \Hinh{hinh/ung-dung/app_heatmap_modes.jpg}{1\linewidth}
+  \caption{Ba kiểu bản đồ nhiệt trên một phiên camera giao thông: mật độ chiếm chỗ (trái), lưu lượng (giữa), vùng chậm và dừng (phải).}
+  \label{fig:app-heatmap}
+\end{figure}
+
+\subsection{Lưu trữ, tra cứu và xuất dữ liệu}
+\label{sec:app-luu-tru}
+
+Mỗi phiên được lưu trong cơ sở dữ liệu SQLite, gồm quỹ đạo, biển số, tốc độ, vạch đếm và đường dẫn tới ảnh minh chứng. Tọa độ quỹ đạo tính bằng pixel trên khung hình gốc. Người dùng có thể tìm xe theo biển số, lọc các xe vượt tốc độ, xem ảnh minh chứng và đọc lại biển số của một xe với cấu hình khác mà không cần xử lý lại video. Hai đoạn quỹ đạo của cùng một xe bị đổi ID chưa được tự động nối lại.
+
+Kết quả của một phiên được xuất ra năm loại tệp ở Bảng~\ref{tab:app-xuat}. Định dạng MOTChallenge cho phép đánh giá kết quả của ứng dụng bằng công cụ đã dùng ở Chương~\ref{chap:thuc-nghiem} khi có nhãn chuẩn.
+
+\begin{table}[!htbp]
+  \centering\small
+  \caption{Các loại tệp xuất của ứng dụng.}
+  \label{tab:app-xuat}
+  \begin{tabularx}{\linewidth}{@{}l>{\raggedright\arraybackslash}X@{}}
+    \toprule
+    Loại tệp & Nội dung\\
+    \midrule
+    Video MP4 & Video gốc kèm hộp bao, biển số, quỹ đạo, vạch đếm và số đếm\\
+    Báo cáo Excel & Danh sách xe, xe vượt tốc độ, quỹ đạo, lưu lượng, bản đồ nhiệt và ảnh minh chứng\\
+    Bảng CSV & Số xe theo từng giây, loại xe và chiều di chuyển\\
+    Tệp JSON & Lớp, biển số, hộp bao theo khung hình của từng xe và các lượt qua vạch\\
+    Tệp MOT & Kết quả theo vết theo định dạng MOTChallenge\\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+Ứng dụng được đóng gói cho Windows và Linux, gồm sẵn thư viện và mô hình, nên người dùng không cần cài đặt Python. Giao diện được mô tả ở Phụ lục~\ref{app:giao-dien}.
 
 \section{Thiết kế thực nghiệm}
 \label{sec:thiet-ke}

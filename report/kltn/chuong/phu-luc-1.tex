@@ -1,3 +1,4 @@
+% !TeX root = ../main.tex
 \phuluc{Thiết lập huấn luyện và minh họa bổ trợ}
 \label{app:huan-luyen}
 
@@ -11,7 +12,7 @@ YOLO11m chạy trên Tesla T4 với PyTorch 2.11.0 (CUDA 12.8) và Ultralytics 8
   \caption{Siêu tham số huấn luyện ba detector.}
   \label{tab:hyper}
   \small
-  \begin{tabularx}{\textwidth}{@{}lXXX@{}}
+  \begin{tabularx}{\textwidth}{@{}l*{3}{>{\raggedright\arraybackslash}X}@{}}
     \toprule
     & \textbf{Faster R-CNN} & \textbf{YOLO11m} & \textbf{RF-DETR-M}\\
     \midrule
@@ -27,6 +28,8 @@ YOLO11m chạy trên Tesla T4 với PyTorch 2.11.0 (CUDA 12.8) và Ultralytics 8
 \end{table}
 
 \subsection*{Đường cong huấn luyện}
+
+Hình~\ref{fig:curve-yolo}, Hình~\ref{fig:curve-frcnn} và Hình~\ref{fig:curve-rfdetr} trình bày diễn biến huấn luyện của ba detector trên VisDrone-DET.
 
 \begin{figure}[H]
   \centering
@@ -50,6 +53,8 @@ YOLO11m chạy trên Tesla T4 với PyTorch 2.11.0 (CUDA 12.8) và Ultralytics 8
 \end{figure}
 
 \subsection*{Minh họa theo vết bằng ByteTrack trên VisDrone}
+
+Hình~\ref{fig:bytetrack-visdrone} đối chiếu kết quả theo vết của ba detector sau tinh chỉnh trên cùng một khung hình.
 
 \begin{figure}[H]
   \centering

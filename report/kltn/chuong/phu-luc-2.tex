@@ -1,3 +1,4 @@
+% !TeX root = ../main.tex
 \clearpage
 \phuluc{Giao diện ứng dụng giám sát giao thông}
 \label{app:giao-dien}
@@ -111,14 +112,14 @@ Trang \textit{Cài đặt} (Hình~\ref{fig:app-giao-dien-cai-dat}) đặt ba l�
 
 Các tham số còn lại nằm trong phần nâng cao và được chia nhóm theo bước xử lý. Mỗi nhóm được lưu riêng và có thể được khôi phục về giá trị mặc định. Bảng~\ref{tab:app-cai-dat} trình bày các tham số chính.
 
-\begin{figure}[!htbp]
+\begin{figure}[H]
   \centering
   \Hinh{hinh/ung-dung/giao_dien_cai_dat.png}{0.87\linewidth}
   \caption{Trang \textit{Cài đặt} khi phần nâng cao được mở.}
   \label{fig:app-giao-dien-cai-dat}
 \end{figure}
 
-\begin{table}[!htbp]
+\begin{table}[H]
   \centering\small\setstretch{1.1}
   \caption{Các tham số chính và giá trị mặc định của ứng dụng.}
   \label{tab:app-cai-dat}
@@ -138,7 +139,7 @@ Các tham số còn lại nằm trong phần nâng cao và được chia nhóm t
     & Số lần đọc giống nhau & 3 & Ngừng đọc khi đủ số lần trùng nhau\\
     \midrule
     Theo vết & Thuật toán & ByteTrack & Có thể chọn SORT, DeepSORT, OC-SORT, BoT-SORT\\
-    & Ngưỡng tạo vết mới & 0,35 & Điểm tin cậy tối thiểu để tạo ID mới\\
+    & Ngưỡng tạo vết mới & 0,35 & Ngưỡng tin cậy cao; ID mới được tạo từ mức này cộng 0,1\\
     \midrule
     Biển số & Định dạng & Việt Nam & Kiểm tra chuỗi theo các luật ở mục~\ref{sec:pp-bien-so}\\
     & Ngưỡng tin cậy khi đọc & 0,2 & Loại các chuỗi có điểm thấp hơn\\
