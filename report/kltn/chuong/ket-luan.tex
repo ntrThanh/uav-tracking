@@ -1,0 +1,30 @@
+\phan{KẾT LUẬN}
+\label{chap:ket-luan}
+
+\subsection*{Kết quả đạt được}
+
+Đồ án xây dựng bộ dữ liệu 200 đoạn video camera giao thông Việt Nam gồm 16.000 khung hình được rà soát nhãn hộp bao và định danh, rồi dùng bộ này để chọn cấu hình cho ứng dụng. Trong chín tổ hợp phát hiện -- theo vết được so sánh, YOLO11m với OC-SORT đạt HOTA gộp 64,17\% và IDF1 72,54\%, cao nhất về độ chính xác, ở 68,10 FPS trên NVIDIA L4. YOLO11m với ByteTrack nhanh nhất (68,87 FPS) và chỉ thấp hơn 0,95 điểm HOTA. Khi coi năm lớp xe quan trọng như nhau, RF-DETR-M với ByteTrack dẫn đầu nhờ theo vết tốt hơn xe buýt và xe đạp. Ô tô được theo vết tốt hơn rõ rệt so với xe máy; các lớp ít mẫu và lỗi phân loại xe tải vẫn là hạn chế chung.
+
+Thí nghiệm tinh chỉnh trên VisDrone cho thấy cải thiện trên dữ liệu nguồn không bảo đảm cải thiện trong môi trường triển khai: cả ba detector tinh chỉnh đều giảm HOTA trên camera giao thông. Vì vậy ứng dụng dùng trọng số COCO cho camera giao thông, và cần dữ liệu huấn luyện gần với điều kiện sử dụng thực tế hơn.
+
+Với biển số, luồng PaddleOCR kèm luật biển số Việt Nam đọc đúng toàn bộ ký tự 178/244 ảnh cắt sẵn (73\%), so với 129 ảnh khi chưa có luật. Mô hình fast-plate-ocr nhẹ hơn và đọc đúng 205/244 ảnh (84\%), là phương án thay thế tiềm năng trong phiên bản tiếp theo.
+
+Nhóm cũng xây dựng ứng dụng giám sát giao thông có khả năng phát hiện phương tiện, duy trì ID, đọc biển số, đếm xe qua vạch, ước lượng tốc độ, phân tích lưu lượng, lưu trữ minh chứng và xuất dữ liệu.
+
+\subsection*{Hạn chế}
+
+Bộ dữ liệu mới có 200 đoạn đã rà soát, phân bố lớp mất cân bằng, và nhãn được rà soát từ đầu ra của YOLO26n nên có thể nghiêng về các mô hình COCO. Các ngưỡng theo vết chưa được tối ưu và mạng ngoại hình chưa được tinh chỉnh trên ảnh xe.
+
+Cấu hình mặc định YOLO11n COCO với ByteTrack hướng tới máy không có GPU, nhưng YOLO11n chưa được đo trên dữ liệu có nhãn. Mô hình tìm biển số đạt mAP50 98,4\% trên 81 ảnh kiểm thử nhưng chưa được đo trên video camera; ước lượng tốc độ chưa có dữ liệu đối chứng. Ứng dụng mới được minh họa trên một đoạn video và chưa được kiểm chứng với các phiên kéo dài nhiều giờ. Vì vậy, ở giai đoạn này ứng dụng phù hợp để hỗ trợ quan sát và thống kê, không dùng làm căn cứ xử phạt.
+
+\subsection*{Hướng phát triển}
+
+\paragraph{Dữ liệu và mô hình.} Hướng phát triển trọng tâm là mở rộng tập dữ liệu lên ít nhất 300 đoạn có nhãn, ưu tiên xe đạp, xe tải, xe buýt và các điều kiện quan sát khác nhau; chia tập huấn luyện và kiểm thử theo camera hoặc phiên quay rồi tinh chỉnh detector trên miền đích. Với theo vết, nhóm cần đánh giá thêm SORT và BoT-SORT trên camera giao thông, tối ưu ngưỡng ghép cặp và tinh chỉnh mạng ngoại hình trên ảnh xe, nhằm giảm đứt quỹ đạo và đổi ID.
+
+\paragraph{Hoàn thiện ứng dụng.} Ứng dụng ở Chương~\ref{chap:ung-dung} đã tích hợp theo vết, đọc biển số, ước lượng tốc độ và lưu minh chứng thành một luồng hoàn chỉnh, nhưng mới được minh họa trên một đoạn video. Bước tiếp theo là đo FPS và độ trễ toàn luồng có cả giải mã, hiển thị và ghi dữ liệu, đo AP tìm biển số trên video, kiểm tra fast-plate-ocr trên video, và đối chiếu tốc độ ước lượng với xe chạy ở tốc độ đã biết. Đồng thời, nhóm dự kiến bổ sung lớp xe máy cho video quay từ UAV, nối quỹ đạo của xe bị đổi ID nhờ biển số, và mô-đun phát hiện vượt đèn đỏ.
+
+\paragraph{Phát hiện sự kiện vượt đèn đỏ.} Ứng dụng hiện chưa tích hợp chức năng phát hiện vượt đèn đỏ. Khi bổ sung, với mỗi camera cần cấu hình vùng quan sát, vạch dừng, hướng di chuyển và đèn điều khiển hướng đó. Một sự kiện ứng viên xảy ra khi điểm đại diện của xe, chẳng hạn tâm cạnh đáy hộp, chuyển từ phía trước sang phía sau vạch theo hướng quy định, trong khoảng đèn đỏ đã xác nhận và đồng bộ thời gian. Trạng thái quỹ đạo trước/sau vạch phải được theo dõi qua nhiều khung hình để hạn chế cảnh báo do rung hộp. Xe đã qua vạch trước khi đèn đỏ, xe dừng sát vạch hoặc đèn chưa xác định phải được xử lý thành trường hợp riêng, tránh chỉ suy luận từ một ảnh.
+
+Mỗi lượt vượt chỉ tạo một sự kiện, có cơ chế kiểm tra trùng khi track bị đổi ID; lưu cả đoạn trước và sau thời điểm qua vạch để đối chiếu. Nếu dùng UAV di chuyển, vạch dừng và vùng đèn phải được đăng ký lại theo cảnh hoặc quy về hệ tọa độ ổn định. GMC trong tracker chỉ hỗ trợ ghép quỹ đạo, không tự bảo đảm vạch dừng đứng yên trong ảnh. Cơ chế chọn vùng bằng cách nhấp điểm trên khung hình của hộp thoại hiệu chỉnh tốc độ có thể được tái sử dụng để khai báo vạch dừng và vùng đèn. Giai đoạn tích hợp đầu nên kiểm chứng trên camera cố định hoặc cảnh quay từ UAV đã ổn định trước khi mở rộng sang camera di động.
+
+\paragraph{Dữ liệu cho các chức năng nghiệp vụ.} Bộ dữ liệu camera giao thông ở mục~\ref{sec:du-lieu-camera} đã có nhãn phương tiện và quỹ đạo cho bối cảnh Việt Nam, nhưng cũng như VisDrone, chưa có nhãn biển số, chuỗi ký tự, pha đèn hay tốc độ thực. Vì vậy bước tìm và đọc biển số mới được đánh giá trên ảnh tĩnh, còn kết quả trên video camera và sai số ước lượng tốc độ chưa được đo. Bước tiếp theo là gán thêm vùng biển số và chuỗi ký tự cho các đoạn video đủ độ phân giải, ghi tốc độ thực của một số xe đối chứng, và thu thêm video có đèn tín hiệu với pha đèn và thời điểm sự kiện; nhãn quỹ đạo hiện có cũng có thể dùng để tinh chỉnh detector cho camera đặt thấp. Cần giữ các video cùng camera hoặc cùng bối cảnh thu gần nhau trong cùng một tập con để hạn chế rò rỉ. Video nhìn từ độ cao lớn có thể không đủ độ phân giải để đọc biển số; khi đó cần nguồn camera có góc nhìn và cự ly phù hợp, vì tracker không thể khôi phục thông tin không có trong ảnh.

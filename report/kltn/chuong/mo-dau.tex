@@ -1,0 +1,39 @@
+\phan{MỞ ĐẦU}
+\label{chap:gioi-thieu}
+
+\subsection*{Tính cấp thiết của đề tài}
+
+Camera giám sát giao thông cung cấp một nguồn dữ liệu trực quan về hoạt động của các phương tiện trên đường. Tuy nhiên, quan sát thủ công gặp khó khăn khi cần theo dõi nhiều phương tiện hoặc tổng hợp thông tin trong thời gian dài. Thị giác máy tính cho phép tự động hóa quá trình này, từ phát hiện phương tiện đến xác định quỹ đạo, thống kê lưu lượng và lưu lại hình ảnh để tra cứu. Theo vết đa đối tượng (\textit{multi-object tracking}, MOT) kết nối các quan sát rời rạc theo thời gian thành những quỹ đạo có định danh nhất quán \cite{luo2021mot}.
+
+Đồ án hướng tới người vận hành camera và người làm thống kê giao thông, những người không nhất thiết có kiến thức về thị giác máy tính. Họ cần biết có bao nhiêu xe đi qua một vị trí, lưu lượng thay đổi ra sao theo thời gian, một xe mang biển số nào và di chuyển thế nào, đồng thời cần xuất kết quả để lập báo cáo. Do đó, ứng dụng cần dễ thao tác, chạy được trên máy tính cá nhân và lưu đủ minh chứng để kiểm tra lại.
+
+Để đáp ứng yêu cầu này, ứng dụng phải phát hiện đúng phương tiện và giữ đúng định danh khi xe chuyển động, giao cắt hoặc bị che khuất. Trong video giao thông tại Việt Nam, ô tô và xe máy thường xuất hiện đồng thời với mật độ cao; bỏ sót, nhầm lớp hoặc nhầm định danh đều ảnh hưởng đến số đếm, biển số và tốc độ của xe. Các bộ dữ liệu công khai như COCO \cite{lin2014coco}, MOT16/17 \cite{milan2016mot16} và VisDrone \cite{zhu2022visdrone,wen2019visdronemot} không phản ánh đầy đủ góc nhìn và mật độ xe máy này, nên nhóm xây dựng một bộ dữ liệu camera giao thông riêng để kiểm tra các mô hình trước khi chọn cấu hình cho ứng dụng.
+
+\subsection*{Mục tiêu nghiên cứu}
+
+Mục tiêu tổng quát của đồ án là xây dựng một ứng dụng desktop giám sát giao thông. Các mục tiêu cụ thể gồm:
+\begin{enumerate}
+  \setlength{\itemsep}{0pt}
+  \item Khảo sát các mô hình phát hiện kết hợp thuật toán theo vết trên video giao thông Việt Nam, làm căn cứ chọn cấu hình.
+  \item Xây dựng và đánh giá bước đọc biển số Việt Nam.
+  \item Tích hợp các chức năng thành một ứng dụng hoàn chỉnh.
+\end{enumerate}
+
+\subsection*{Đối tượng và phạm vi nghiên cứu}
+
+Đối tượng nghiên cứu là các phương tiện giao thông trong video, gồm năm loại xe đạp, ô tô, xe máy, xe buýt và xe tải, cùng biển số của chúng. Mỗi phiên xử lý một nguồn hình là tệp video, camera USB hoặc luồng RTSP. Chức năng ước lượng tốc độ yêu cầu camera cố định và đã được hiệu chỉnh. Phát hiện vượt đèn đỏ và theo dõi một xe qua nhiều camera nằm ngoài phạm vi đồ án; biển số và tốc độ do ứng dụng đưa ra chỉ để tham khảo, không dùng để xử phạt.
+
+\subsection*{Đóng góp của đồ án}
+
+Đồ án có bốn kết quả chính:
+\begin{itemize}
+  \setlength{\itemsep}{0pt}
+  \item Bộ dữ liệu 200 đoạn video camera giao thông tại Việt Nam có nhãn hộp bao và định danh đã được rà soát thủ công.
+  \item Kết quả so sánh ba mô hình phát hiện và ba thuật toán theo vết trên bộ dữ liệu này, kèm phép đo ảnh hưởng của việc tinh chỉnh trên VisDrone.
+  \item Bộ luật sửa biển số Việt Nam và kết quả đánh giá bước đọc biển số trên 244 ảnh đã cắt sẵn.
+  \item Ứng dụng được đóng gói cho Windows và Linux, hỗ trợ theo vết phương tiện, đếm xe qua vạch, đọc biển số, ước lượng tốc độ, phân tích lưu lượng, tra cứu minh chứng và xuất dữ liệu.
+\end{itemize}
+
+\subsection*{Bố cục báo cáo}
+
+Ngoài phần Mở đầu và Kết luận, báo cáo gồm bốn chương. Chương~\ref{chap:tong-quan} giới thiệu bài toán, các mô hình và thuật toán liên quan. Chương~\ref{chap:phuong-phap} trình bày dữ liệu, phương pháp, thiết kế thực nghiệm và chỉ số đánh giá. Chương~\ref{chap:thuc-nghiem} trình bày kết quả, phân tích lỗi và thảo luận. Chương~\ref{chap:ung-dung} mô tả ứng dụng giám sát giao thông. Phụ lục bổ sung cấu hình huấn luyện và giao diện của ứng dụng.
