@@ -1,7 +1,8 @@
-\chapter{Thiết lập và minh họa thí nghiệm bổ trợ trên VisDrone}
+\chapter{Thiết lập huấn luyện và minh họa bổ trợ}
 \label{app:huan-luyen}
+\addtocontents{toc}{\protect\enlargethispage{2\baselineskip}}
 
-Phụ lục trình bày cấu hình tinh chỉnh detector trên VisDrone-DET và một số hình minh họa, phục vụ đối chiếu kết quả chuyển miền ở Chương~\ref{chap:thuc-nghiem}.
+Phụ lục trình bày cấu hình tinh chỉnh detector trên VisDrone-DET và một số hình minh họa, phục vụ đối chiếu kết quả chuyển miền ở Chương~\ref{chap:thuc-nghiem}. Mục~\ref{sec:hl-bien-so} trình bày quá trình huấn luyện mô hình tìm biển số.
 
 \section{Cấu hình huấn luyện detector}
 YOLO11m chạy trên Tesla T4 với PyTorch 2.11.0 (CUDA 12.8) và Ultralytics 8.4.197; Faster R-CNN chạy trên NVIDIA L4 với PyTorch 2.11.0 (CUDA 13.0) và torchvision 0.26.0 (CUDA 13.0). RF-DETR-M dùng hai NVIDIA L4, thư viện RF-DETR 1.11.2. Bảng~\ref{tab:hyper} trình bày cấu hình huấn luyện trên DET. RF-DETR-M được huấn luyện tối đa 40 epoch với batch 8 mỗi GPU, không tích lũy gradient; cơ chế dừng sớm kết thúc quá trình học sau 28 epoch.
@@ -68,3 +69,37 @@ YOLO11m chạy trên Tesla T4 với PyTorch 2.11.0 (CUDA 12.8) và Ultralytics 8
   \caption{Kết quả suy luận của ba detector tinh chỉnh kết hợp ByteTrack tại cùng một khung hình (frame 150, chuỗi \texttt{uav0000297\_02761\_v}). Các vệt màu minh họa quỹ đạo được dự đoán; một khung hình riêng lẻ không đủ để đánh giá tính liên tục của ID.}
   \label{fig:bytetrack-visdrone}
 \end{figure}
+
+\section{Huấn luyện mô hình tìm biển số}
+\label{sec:hl-bien-so}
+
+Mô hình YOLO11s một lớp được huấn luyện trên dữ liệu ở Bảng~\ref{tab:du-lieu-tim-bien} trong 60 epoch, mất khoảng 50 phút. Hình~\ref{fig:curve-plate} và Bảng~\ref{tab:hl-bien-so} cho thấy mô hình học nhanh: mAP50 trên tập kiểm định vượt 97\% sau 5 epoch, còn mAP50-95 tiếp tục tăng đến cuối quá trình. Hàm mất mát trên tập kiểm định giảm cùng với tập huấn luyện, chưa thấy dấu hiệu quá khớp rõ ràng. Checkpoint tại epoch 59, có mAP50-95 cao nhất, được chọn cho ứng dụng.
+
+\begin{figure}[H]
+  \centering
+  \Hinh{figures/train_curve_plate_yolo11s.png}{0.92\linewidth}
+  \caption{YOLO11s tìm biển số: diễn biến hàm mất mát và mAP trên tập kiểm định qua 60 epoch; checkpoint chọn tại epoch 59.}
+  \label{fig:curve-plate}
+\end{figure}
+
+\begin{table}[H]
+  \centering\small
+  \caption{Diễn biến huấn luyện mô hình tìm biển số}
+  \label{tab:hl-bien-so}
+  \begin{tabular}{@{}lcccccc@{}}
+    \toprule
+    & \multicolumn{4}{c}{Tập kiểm định (\%)} & \multicolumn{2}{c}{Hàm mất mát}\\
+    \cmidrule(lr){2-5}\cmidrule(l){6-7}
+    Epoch & Precision & Recall & mAP50 & mAP50-95 & Huấn luyện & Kiểm định\\
+    \midrule
+    1 & 75,6 & 64,7 & 66,0 & 47,9 & 3,26 & 3,91\\
+    5 & 95,5 & 94,3 & 97,9 & 77,5 & 2,32 & 2,26\\
+    10 & 96,3 & 95,6 & 98,5 & 81,1 & 2,11 & 2,02\\
+    20 & 97,6 & 96,7 & 99,2 & 83,2 & 1,99 & 1,94\\
+    40 & 97,9 & 97,8 & 99,3 & 85,7 & 1,82 & 1,75\\
+    59 & 97,7 & 98,9 & 99,3 & 87,3 & 1,59 & 1,66\\
+    60 & 97,6 & 99,0 & 99,3 & 87,2 & 1,58 & 1,66\\
+    \bottomrule
+  \end{tabular}
+  \nguon{Số liệu ghi trong lúc huấn luyện. Khi đánh giá lại checkpoint epoch 59 trên tập kiểm định, mAP50-95 là 87,1\%; kết quả trên 81 ảnh kiểm thử ở mục~\ref{sec:e5}.}
+\end{table}
