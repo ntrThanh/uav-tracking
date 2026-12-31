@@ -1,3 +1,4 @@
+% !TeX root = ../main.tex
 \phan{KẾT LUẬN}
 \label{chap:ket-luan}
 
@@ -7,7 +8,7 @@
 
 Thí nghiệm tinh chỉnh trên VisDrone cho thấy cải thiện trên dữ liệu nguồn không bảo đảm cải thiện trong môi trường triển khai: cả ba detector tinh chỉnh đều giảm HOTA trên camera giao thông. Vì vậy ứng dụng dùng trọng số COCO cho camera giao thông, và cần dữ liệu huấn luyện gần với điều kiện sử dụng thực tế hơn.
 
-Với biển số, luồng PaddleOCR kèm luật biển số Việt Nam đọc đúng toàn bộ ký tự 178/244 ảnh cắt sẵn (73\%), so với 129 ảnh khi chưa có luật. Mô hình fast-plate-ocr nhẹ hơn và đọc đúng 205/244 ảnh (84\%), là phương án thay thế tiềm năng trong phiên bản tiếp theo.
+Với biển số, luồng PaddleOCR kèm luật biển số Việt Nam đọc đúng toàn bộ ký tự 178/244 ảnh cắt sẵn (73\%), so với 129 ảnh khi chưa có luật. Mô hình fast-plate-ocr nhẹ hơn và đọc đúng 205/244 ảnh (84\%), đã có trong ứng dụng dưới dạng tùy chọn và có thể trở thành mặc định sau khi được đánh giá trên video.
 
 Nhóm cũng xây dựng ứng dụng giám sát giao thông có khả năng phát hiện phương tiện, duy trì ID, đọc biển số, đếm xe qua vạch, ước lượng tốc độ, phân tích lưu lượng, lưu trữ minh chứng và xuất dữ liệu.
 
@@ -21,7 +22,7 @@ Cấu hình mặc định YOLO11n COCO với ByteTrack hướng tới máy khôn
 
 \paragraph{Dữ liệu và mô hình.} Hướng phát triển trọng tâm là mở rộng tập dữ liệu lên ít nhất 300 đoạn có nhãn, ưu tiên xe đạp, xe tải, xe buýt và các điều kiện quan sát khác nhau; chia tập huấn luyện và kiểm thử theo camera hoặc phiên quay rồi tinh chỉnh detector trên miền đích. Với theo vết, nhóm cần đánh giá thêm SORT và BoT-SORT trên camera giao thông, tối ưu ngưỡng ghép cặp và tinh chỉnh mạng ngoại hình trên ảnh xe, nhằm giảm đứt quỹ đạo và đổi ID.
 
-\paragraph{Hoàn thiện ứng dụng.} Ứng dụng ở Chương~\ref{chap:ung-dung} đã tích hợp theo vết, đọc biển số, ước lượng tốc độ và lưu minh chứng thành một luồng hoàn chỉnh, nhưng mới được minh họa trên một đoạn video. Bước tiếp theo là đo FPS và độ trễ toàn luồng có cả giải mã, hiển thị và ghi dữ liệu, đo AP tìm biển số trên video, kiểm tra fast-plate-ocr trên video, và đối chiếu tốc độ ước lượng với xe chạy ở tốc độ đã biết. Đồng thời, nhóm dự kiến bổ sung lớp xe máy cho video quay từ UAV, nối quỹ đạo của xe bị đổi ID nhờ biển số, và mô-đun phát hiện vượt đèn đỏ.
+\paragraph{Hoàn thiện ứng dụng.} Ứng dụng ở mục~\ref{sec:ung-dung} đã tích hợp theo vết, đọc biển số, ước lượng tốc độ và lưu minh chứng thành một luồng hoàn chỉnh, nhưng mới được minh họa trên một đoạn video. Bước tiếp theo là đo FPS và độ trễ toàn luồng có cả giải mã, hiển thị và ghi dữ liệu, đo AP tìm biển số trên video, kiểm tra fast-plate-ocr trên video, và đối chiếu tốc độ ước lượng với xe chạy ở tốc độ đã biết. Đồng thời, nhóm dự kiến bổ sung lớp xe máy cho video quay từ UAV, nối quỹ đạo của xe bị đổi ID nhờ biển số, và mô-đun phát hiện vượt đèn đỏ.
 
 \paragraph{Phát hiện sự kiện vượt đèn đỏ.} Ứng dụng hiện chưa tích hợp chức năng phát hiện vượt đèn đỏ. Khi bổ sung, với mỗi camera cần cấu hình vùng quan sát, vạch dừng, hướng di chuyển và đèn điều khiển hướng đó. Một sự kiện ứng viên xảy ra khi điểm đại diện của xe, chẳng hạn tâm cạnh đáy hộp, chuyển từ phía trước sang phía sau vạch theo hướng quy định, trong khoảng đèn đỏ đã xác nhận và đồng bộ thời gian. Trạng thái quỹ đạo trước/sau vạch phải được theo dõi qua nhiều khung hình để hạn chế cảnh báo do rung hộp. Xe đã qua vạch trước khi đèn đỏ, xe dừng sát vạch hoặc đèn chưa xác định phải được xử lý thành trường hợp riêng, tránh chỉ suy luận từ một ảnh.
 

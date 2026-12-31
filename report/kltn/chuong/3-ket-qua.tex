@@ -1,3 +1,4 @@
+% !TeX root = ../main.tex
 \chapter{KẾT QUẢ VÀ THẢO LUẬN}
 \label{chap:thuc-nghiem}
 
@@ -132,7 +133,7 @@ Nhóm tinh chỉnh ba detector trên VisDrone2019-DET để khảo sát khả n�
 \subsection{Ảnh hưởng của tinh chỉnh VisDrone trên camera giao thông (E3)}
 \label{sec:camera-duong-pho}
 
-Ứng dụng ở Chương~\ref{chap:ung-dung} chủ yếu chạy trên camera đặt thấp, khác với góc nhìn của VisDrone. Để kiểm tra mức chuyển giao, sáu cấu hình được chạy trên cùng 200 đoạn video ở mục~\ref{sec:du-lieu-camera}. Lớp VisDrone được quy đổi: car và van thành car, motor thành motorcycle; bicycle, bus và truck giữ nguyên; pedestrian, people và hai lớp xe ba bánh bị loại.
+Ứng dụng ở mục~\ref{sec:ung-dung} chủ yếu chạy trên camera đặt thấp, khác với góc nhìn của VisDrone. Để kiểm tra mức chuyển giao, sáu cấu hình được chạy trên cùng 200 đoạn video ở mục~\ref{sec:du-lieu-camera}. Lớp VisDrone được quy đổi: car và van thành car, motor thành motorcycle; bicycle, bus và truck giữ nguyên; pedestrian, people và hai lớp xe ba bánh bị loại.
 
 Bảng~\ref{tab:camera-duong-pho} và Hình~\ref{fig:camera-duong-pho} cho thấy trọng số tinh chỉnh kém hơn bản COCO gốc ở cả ba detector, ngược với kết quả trên VisDrone. YOLO11m giảm mạnh nhất, với HOTA từ 44,80 xuống 10,89 và 87,20\% quỹ đạo gần như không được theo vết; RF-DETR-M giảm ít nhất nhưng vẫn giảm 10,65 điểm mAP50. Hình~\ref{fig:doi-chieu} cho thấy sự khác biệt trên cùng một cảnh. Vì vậy ứng dụng dùng trọng số COCO cho camera giao thông và chỉ dùng trọng số tinh chỉnh cho video quay từ UAV. Cần lưu ý rằng nhãn chuẩn được rà soát từ đầu ra của YOLO26n (mục~\ref{sec:du-lieu-camera}) nên có thể phần nào nghiêng về các mô hình COCO.
 
@@ -321,6 +322,74 @@ Theo Bảng~\ref{tab:ocr}, fast-plate-ocr bản S đọc đúng 205/244 biển (
   \end{tabular}
 \end{table}
 
+\section{Kết quả xây dựng ứng dụng}
+\label{sec:kq-ung-dung}
+
+Ứng dụng được xây dựng theo thiết kế ở mục~\ref{sec:ung-dung}, sau đó được chạy trên một video camera giám sát thực tế và kiểm thử theo từng nhóm chức năng.
+
+\subsection{Chạy minh họa trên video}
+\label{sec:app-cho-o-mon}
+
+Ứng dụng được chạy minh họa trên một đoạn video camera giám sát (1920$\times$1080, 19,67 FPS, 98,9 giây, 1.946 khung hình), chủ yếu gồm xe máy di chuyển chậm theo hai chiều. Cấu hình mặc định được sử dụng, cùng một vạch đếm cắt ngang giữa khung hình và vùng đo tốc độ 7~m $\times$ 12~m. Giới hạn tốc độ được đặt ở 30 km/h để minh họa chức năng lưu ảnh vượt tốc độ, vì không có xe nào vượt mức mặc định 60 km/h. Kết quả được trình bày ở Bảng~\ref{tab:app-cho-o-mon}, Hình~\ref{fig:app-cho-o-mon} và Hình~\ref{fig:app-cho-o-mon-bien-so}.
+
+\begin{table}[!htbp]
+  \centering\small
+  \caption{Kết quả chạy minh họa ứng dụng.}
+  \label{tab:app-cho-o-mon}
+  \begin{tabularx}{\linewidth}{@{}l>{\raggedright\arraybackslash}X@{}}
+    \toprule
+    Hạng mục & Kết quả\\
+    \midrule
+    Theo vết & 37 quỹ đạo (36 xe máy, 1 ô tô)\\
+    Đếm qua vạch & 31 lượt (17 lượt chiều 1, 14 lượt chiều 2), đều đúng xe và đúng chiều; ít nhất 2 xe bị bỏ sót do quỹ đạo đứt gần vạch\\
+    Biển số & 17 xe có ảnh biển số, 15 xe đọc được chuỗi, ứng với 13 biển khác nhau\\
+    Độ đúng biển số & 11/13 biển đọc đúng toàn bộ; 2 biển đọc sai, trong đó 1 biển bị luật đánh dấu không hợp lệ\\
+    Tốc độ & 33 xe có số đo, trung bình 20,3 km/h, từ 10,7 đến 32,8 km/h; 2 xe vượt 30 km/h\\
+    Thông lượng & 6,2 khung hình/giây trên CPU AMD Ryzen 7 7730U, gồm cả đọc biển số và ghi dữ liệu\\
+    Thời gian từng bước & Phát hiện xe 74,1 ms và theo vết 11,1 ms mỗi khung hình; tìm biển số 262 ms mỗi lượt; đọc biển số 73,7 ms mỗi ảnh\\
+    Xuất dữ liệu & Đủ năm loại tệp trong 50 giây\\
+    \bottomrule
+  \end{tabularx}
+  \nguon{Một lần chạy, không có nhãn chuẩn. Biển số và lượt qua vạch được đối chiếu trực quan với hình ảnh; tốc độ chưa được đối chiếu.}
+\end{table}
+
+Hai cặp quỹ đạo có cùng biển số, tương ứng với hai xe bị tách thành hai ID; biển số có thể được dùng để nối các đoạn này trong phiên bản sau. Tốc độ xử lý trên CPU thấp hơn tốc độ 19,67 FPS của nguồn, nên khi xử lý trực tiếp cần tăng bước nhảy khung hình lên khoảng 3--4 hoặc sử dụng GPU. Tìm biển số là bước tốn thời gian nhất trong mỗi lượt.
+
+\begin{figure}[!htbp]
+  \centering
+  \begin{subfigure}[t]{0.495\linewidth}\centering
+    \Hinh{hinh/ung-dung/vuot_toc_do.jpg}{1\linewidth}
+    \caption{Xe vượt ngưỡng 30 km/h trong vùng đo.}
+  \end{subfigure}\hfill
+  \begin{subfigure}[t]{0.495\linewidth}\centering
+    \Hinh{hinh/ung-dung/quy_dao.jpg}{1\linewidth}
+    \caption{Quỹ đạo của một xe.}
+  \end{subfigure}
+  \caption{Ảnh minh chứng do ứng dụng tạo.}
+  \label{fig:app-cho-o-mon}
+\end{figure}
+
+\begin{figure}[!htbp]
+  \centering
+  \begin{subfigure}[t]{0.61\linewidth}\centering
+    \Hinh{hinh/ung-dung/bien_so.jpg}{1\linewidth}
+    \caption{Ảnh biển số và chuỗi đọc được.}
+  \end{subfigure}\hfill
+  \begin{subfigure}[t]{0.38\linewidth}\centering
+    \Hinh{hinh/ung-dung/luu_luong.jpg}{1\linewidth}
+    \caption{Bản đồ lưu lượng của phiên.}
+  \end{subfigure}
+  \caption{Kết quả đọc biển số và phân tích lưu lượng.}
+  \label{fig:app-cho-o-mon-bien-so}
+\end{figure}
+
+\subsection{Kiểm thử và phạm vi hiện tại}
+\label{sec:app-kiem-thu}
+
+Ứng dụng được kiểm thử tự động theo từng nhóm chức năng: phát hiện và theo vết, sửa và tổng hợp biển số, đếm xe qua vạch, ước lượng tốc độ trên quỹ đạo mô phỏng, bản đồ nhiệt, lưu trữ và xuất dữ liệu. Bản đóng gói cho Windows và Linux được kiểm tra bằng cách chạy trọn một phiên trên video ngắn. Các phép kiểm thử này xác nhận tính nhất quán của chương trình, không thay thế việc đánh giá độ chính xác trên video thực tế.
+
+Trong phạm vi hiện tại, bước tìm và bước đọc biển số đã được đánh giá trên ảnh tĩnh ở mục~\ref{sec:e5}, chưa được đánh giá trên video; độ chính xác đếm xe và sai số tốc độ chưa được đánh giá trên dữ liệu có nhãn. Thông lượng mới được đo trên một video và một máy tính; ứng dụng chưa được kiểm chứng với các phiên kéo dài nhiều giờ trên camera thực. Các nội dung này cùng chức năng phát hiện vượt đèn đỏ thuộc hướng phát triển.
+
 \section{Phân tích lỗi}
 \label{sec:phan-tich}
 
@@ -355,7 +424,7 @@ Sau tinh chỉnh trên VisDrone, mAP50-95 trên camera giao thông giảm 24,80 
 
 \subsection{Lựa chọn công cụ đọc biển số}
 
-Từ phân tích lỗi trên, hướng cải thiện chính là mô hình nhận dạng và việc tổng hợp kết quả từ nhiều khung hình của cùng một xe. fast-plate-ocr S đọc đúng 33 biển mà PaddleOCR đọc sai, trong khi trường hợp ngược lại chỉ có 6 biển. Với dung lượng nhỏ hơn, mô hình này là phương án thay thế tiềm năng, cần được đánh giá thêm trên video.
+Từ phân tích lỗi trên, hướng cải thiện chính là mô hình nhận dạng và việc tổng hợp kết quả từ nhiều khung hình của cùng một xe. fast-plate-ocr S đọc đúng 33 biển mà PaddleOCR đọc sai, trong khi trường hợp ngược lại chỉ có 6 biển. Với dung lượng nhỏ hơn, mô hình này là phương án thay thế tiềm năng. Ứng dụng đã hỗ trợ fast-plate-ocr dưới dạng tùy chọn, nhưng vẫn mặc định dùng PaddleOCR cho đến khi mô hình được đánh giá thêm trên video.
 
 
 \subsection{Đánh đổi tốc độ, độ chính xác và lựa chọn cấu hình}
