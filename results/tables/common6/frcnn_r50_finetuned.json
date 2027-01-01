@@ -1,0 +1,21 @@
+{
+  "det": "frcnn_r50",
+  "stage": "finetuned",
+  "n_images": 1610,
+  "n_dets": 329931,
+  "weights": "weights/turning/T2_frcnn_r50_v2_det_seed0/best_frcnn.pt",
+  "weights_sha256": "2fd6534ec3ff58e7d8b7c554d228a90fb2b56e79ac53479b5fa4c1287fb29113",
+  "mAP50_95": 27.6,
+  "mAP50": 48.02,
+  "AP_small": 14.9,
+  "AP_medium": 40.34,
+  "AP_large": 50.83,
+  "per_class": {
+    "person": 14.93,
+    "bicycle": 9.36,
+    "car": 50.04,
+    "truck": 31.49,
+    "bus": 44.74,
+    "motorcycle": 15.05
+  }
+}

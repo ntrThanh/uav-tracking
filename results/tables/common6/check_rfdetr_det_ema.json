@@ -1,0 +1,21 @@
+{
+  "det": "rfdetr_m",
+  "stage": "finetuned",
+  "n_images": 1610,
+  "n_dets": 467797,
+  "weights": "runs/det/T3det_rfdetr_m_576_det/checkpoint_best_ema.pth",
+  "weights_sha256": "ecf4d1ffc414b9feb4bd243172ba494ac35006b8d2e950971c73f4bb526795a8",
+  "mAP50_95": 25.45,
+  "mAP50": 45.36,
+  "AP_small": 11.49,
+  "AP_medium": 37.86,
+  "AP_large": 56.08,
+  "per_class": {
+    "person": 11.86,
+    "bicycle": 6.73,
+    "car": 46.45,
+    "truck": 30.73,
+    "bus": 43.0,
+    "motorcycle": 13.91
+  }
+}
