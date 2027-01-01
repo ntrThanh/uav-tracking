@@ -1,0 +1,21 @@
+{
+  "det": "frcnn_r50",
+  "stage": "pretrained",
+  "n_images": 1610,
+  "n_dets": 447422,
+  "weights": "COCO",
+  "weights_sha256": null,
+  "mAP50_95": 11.0,
+  "mAP50": 20.33,
+  "AP_small": 5.23,
+  "AP_medium": 19.47,
+  "AP_large": 36.98,
+  "per_class": {
+    "person": 10.05,
+    "bicycle": 3.76,
+    "car": 26.71,
+    "truck": 9.32,
+    "bus": 12.5,
+    "motorcycle": 3.65
+  }
+}

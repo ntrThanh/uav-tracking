@@ -1,0 +1,21 @@
+{
+  "det": "rfdetr_m",
+  "stage": "pretrained",
+  "n_images": 1610,
+  "n_dets": 383791,
+  "weights": "COCO",
+  "weights_sha256": null,
+  "mAP50_95": 14.16,
+  "mAP50": 26.03,
+  "AP_small": 5.31,
+  "AP_medium": 22.59,
+  "AP_large": 43.87,
+  "per_class": {
+    "person": 6.95,
+    "bicycle": 3.5,
+    "car": 34.28,
+    "truck": 12.28,
+    "bus": 23.6,
+    "motorcycle": 4.34
+  }
+}

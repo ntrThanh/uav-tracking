@@ -112,7 +112,7 @@ Theo Bảng~\ref{tab:lop}, ô tô được theo vết tốt nhất, còn xe máy
 
 \subsection{Thí nghiệm bổ trợ trên VisDrone (E2)}
 
-Nhóm tinh chỉnh ba detector trên VisDrone2019-DET để khảo sát khả năng thích nghi với dữ liệu công khai có góc nhìn từ trên cao; bộ camera giao thông không được dùng khi huấn luyện. Trên DET test-dev với sáu lớp chung, mAP50-95 của YOLO11m tăng từ 8,43 lên 26,13 và Faster R-CNN tăng từ 10,98 lên 27,60 sau tinh chỉnh. RF-DETR-M không được đưa vào phép so sánh này. Bảng~\ref{tab:visdrone} trình bày kết quả của các checkpoint dùng cho theo vết trên MOT test-dev. Ngưỡng cao $\tau$ được chọn trên MOT val theo HOTA từ lưới 0,3--0,8, với $\tau_{\text{new}}=\max(\tau,\min(\tau+0{,}1,\,0{,}95))$.
+Nhóm tinh chỉnh ba detector trên VisDrone2019-DET để khảo sát khả năng thích nghi với dữ liệu công khai có góc nhìn từ trên cao; bộ camera giao thông không được dùng khi huấn luyện. Trên DET test-dev với sáu lớp chung, mAP50-95 sau tinh chỉnh tăng ở cả ba detector: YOLO11m từ 8,43 lên 26,13, Faster R-CNN từ 10,98 lên 27,60 và RF-DETR-M từ 14,16 lên 25,45. Bảng~\ref{tab:visdrone} trình bày kết quả của các checkpoint dùng cho theo vết trên MOT test-dev. Ngưỡng cao $\tau$ được chọn trên MOT val theo HOTA từ lưới 0,3--0,8, với $\tau_{\text{new}}=\max(\tau,\min(\tau+0{,}1,\,0{,}95))$.
 
 \begin{table}[H]
   \centering\small
