@@ -12,6 +12,20 @@ import traceback
 from pathlib import Path
 
 
+SAMPLE_PLATE = "51F97022"
+
+
+def sample_plate():
+    """A drawn one-line plate, so no real plate has to be shipped."""
+    import cv2
+    import numpy as np
+
+    image = np.full((60, 260, 3), 235, np.uint8)
+    cv2.rectangle(image, (2, 2), (257, 57), (20, 20, 20), 2)
+    cv2.putText(image, "51F-970.22", (14, 42), cv2.FONT_HERSHEY_SIMPLEX, 1.25, (20, 20, 20), 3, cv2.LINE_AA)
+    return image
+
+
 def self_test(video: str, report: str) -> int:
     import tempfile
     from dataclasses import replace
@@ -22,6 +36,7 @@ def self_test(video: str, report: str) -> int:
     from tracking_app.counting import CountLine
     from tracking_app.engine.trackers import available_trackers
     from tracking_app.engine.trackers.registry import is_installed
+    from tracking_app.ocr import create_reader
     from tracking_app.reporting import FORMATS, export_session
     from tracking_app.sessions import SessionRunner
     from tracking_app.storage import SessionStore
@@ -45,6 +60,11 @@ def self_test(video: str, report: str) -> int:
             failed |= not good
             lines.append(f"{'OK  ' if good else 'FAIL'} {settings.vehicle_model} + {settings.tracker}: "
                          f"{state['frames']} frames, {tracks} tracks, {state['error'] or 'no error'}")
+        for model in catalog.ocr_models():
+            result = create_reader(replace(base, **model.settings)).read(sample_plate())
+            good = result is not None and result.text == SAMPLE_PLATE
+            failed |= not good
+            lines.append(f"{'OK  ' if good else 'FAIL'} plate reader {model.label}: {result and result.text}")
         session = next(row["id"] for row in store.sessions() if store.time_range(row["id"]))
         store.set_count_line(session, CountLine(0.0, 0.5, 1.0, 0.5))
         for path in export_session(store, session, Path(folder) / "kết quả", FORMATS):

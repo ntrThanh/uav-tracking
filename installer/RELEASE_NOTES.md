@@ -13,7 +13,11 @@
 
 Windows có thể hiện "Windows protected your PC" vì ứng dụng chưa có chữ ký số. Bấm **More info**, rồi **Run anyway**.
 
-## Có gì mới
+## Mới trong bản 1.0.1
+
+- Thêm hai mô hình đọc biển số fast-plate-ocr bản S và XS. Chọn tại **Cài đặt**, **Hiện nâng cao**, phần đọc biển số. Mặc định vẫn là PaddleOCR.
+
+## Chức năng chính
 
 - Đếm xe qua vạch theo hai chiều, biểu đồ lưu lượng.
 - Xuất MP4, Excel, CSV, JSON và MOT `.txt`.
