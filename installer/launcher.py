@@ -1,5 +1,7 @@
 """Entry point of the packaged desktop app. Double-click opens the window; there is no console.
 
+Updates restart the program with --finish-update, --updated or --update-failed.
+
 --self-test VIDEO runs the real pipeline without a window, once per tracker, and writes a report. It is used to
 check a built package.
 """
@@ -11,8 +13,10 @@ import sys
 import traceback
 from pathlib import Path
 
-
 SAMPLE_PLATE = "51F97022"
+# Arguments that tracking_app/updates/installation.py passes to the installed program.
+UPDATE_MESSAGES = {"--updated": "Updated to the new version.",
+                   "--update-failed": "The update failed. The old version was kept."}
 
 
 def sample_plate():
@@ -79,6 +83,22 @@ def self_test(video: str, report: str) -> int:
     return int(failed)
 
 
+def finish_update(program: str, old_process: str) -> int:
+    """Runs in the unpacked new version: put it in place of the old one and start it."""
+    from tracking_app.updates import Installation
+    Installation(Path(program), Path(sys.executable).name).finish(int(old_process))
+    return 0
+
+
+def after_update(outcome: str, finisher: str) -> str:
+    """Delete the leftovers without delaying the window; returns the message to show."""
+    import threading
+
+    from tracking_app.updates import current_installation
+    threading.Thread(target=current_installation().clean_after, args=(int(finisher),), daemon=True).start()
+    return UPDATE_MESSAGES[outcome]
+
+
 def main() -> int:
     multiprocessing.freeze_support()
     if len(sys.argv) == 4 and sys.argv[1] == "--self-test":
@@ -95,8 +115,11 @@ def main() -> int:
         log_path = paths.DATA_DIR / "app.log"
         logging.basicConfig(filename=log_path, encoding="utf-8", level=logging.WARNING,
                             format="%(asctime)s %(levelname)s %(name)s: %(message)s")
+        if len(sys.argv) == 4 and sys.argv[1] == "--finish-update":
+            return finish_update(*sys.argv[2:])
+        message = after_update(*sys.argv[1:]) if len(sys.argv) == 3 and sys.argv[1] in UPDATE_MESSAGES else ""
         from tracking_app.ui import run_app
-        run_app()
+        run_app(message)
         return 0
     except Exception as exc:
         logging.exception("The app stopped")

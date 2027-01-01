@@ -13,9 +13,12 @@
 
 Windows có thể hiện "Windows protected your PC" vì ứng dụng chưa có chữ ký số. Bấm **More info**, rồi **Run anyway**.
 
-## Mới trong bản 1.0.1
+## Mới trong bản 1.1.0
 
+- Tự cập nhật: khi có bản mới, nút **Cập nhật lên ...** hiện ở góc dưới bên trái. Bấm nút để tải, sau đó ứng dụng khởi động lại bằng bản mới. Kết quả, cài đặt và tệp riêng của bạn được giữ nguyên.
 - Thêm hai mô hình đọc biển số fast-plate-ocr bản S và XS. Chọn tại **Cài đặt**, **Hiện nâng cao**, phần đọc biển số. Mặc định vẫn là PaddleOCR.
+
+Bản 1.0.0 và 1.0.1 chưa có nút cập nhật, nên cần tải gói này một lần.
 
 ## Chức năng chính
 

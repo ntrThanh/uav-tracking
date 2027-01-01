@@ -17,6 +17,7 @@ from .results_page import ResultsPage
 from .settings_form import SettingsForm
 from .settings_page import SettingsPage
 from .status import FINISHED, status_text
+from .update_panel import UpdatePanel
 from .widgets import SegmentColors, Segments, text
 
 log = logging.getLogger(__name__)
@@ -49,12 +50,15 @@ class DesktopApp:
                              on_results=lambda: self.show_page("results"))
         self.results = ResultsPage(self.context)
         self.settings = SettingsPage(self.context)
+        self.updater = services.updater
+        self.update_panel = UpdatePanel(self.context, services.updater, self.close)
         self._pages = {"live": self.live, "results": self.results, "settings": self.settings}
         self._page = "live"
         self._status = tk.StringVar()
         self._last_status = ""
         self._last_warning: str | None = None
         self._ticks = 0
+        self._closed = False
         self._build()
         if native_error():
             self.context.say(error_text(native_error()))
@@ -112,7 +116,8 @@ class DesktopApp:
         colors = SegmentColors(on=theme.SIDEBAR_LANGUAGE, off=theme.SIDEBAR, off_text=theme.SIDEBAR_TEXT,
                                background=theme.SIDEBAR)
         Segments(sidebar, i18n.LANGUAGES, i18n.language(), self.change_language, colors, padx=9,
-                 font=theme.font(10, "bold")).pack(side="bottom", padx=8, pady=20)
+                 font=theme.font(10, "bold")).pack(side="bottom", padx=8, pady=(10, 20))
+        self.update_panel.build(sidebar).pack(side="bottom", fill="x", padx=10)
 
     def show_page(self, name: str) -> None:
         self._pages[self._page].on_hide()
@@ -145,7 +150,9 @@ class DesktopApp:
 
     def _poll(self) -> None:
         self._update(self.context.runner.snapshot())
-        self.root.after(TUNING.ui.poll_ms, self._poll)
+        self.update_panel.update()
+        if not self._closed:
+            self.root.after(TUNING.ui.poll_ms, self._poll)
 
     def _update(self, state: dict) -> None:
         self.live.update(state)
@@ -174,7 +181,9 @@ class DesktopApp:
     def close(self) -> None:
         # Let the session thread flush buffered points and evidence and mark the session
         # finished; destroying the window first would kill it mid-write.
+        self._closed = True
         self.results.close()
+        self.updater.stop(TUNING.ui.close_timeout_s)
         runner = self.context.runner
         runner.stop()
         if runner.is_active:
@@ -186,7 +195,10 @@ class DesktopApp:
         self.root.destroy()
 
 
-def run_app() -> None:
+def run_app(message: str = "") -> None:
+    """``message`` is shown in the status line, for example after an update."""
     root = tk.Tk()
-    DesktopApp(root, create_services())
+    app = DesktopApp(root, create_services())
+    if message:
+        app.context.say(_(message))
     root.mainloop()

@@ -23,6 +23,13 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
+      - name: Check that the tag is the version of the app
+        if: startsWith(github.ref, 'refs/tags/app-v')
+        run: |
+          version=$(python -c "import json; print(json.load(open('tracking_app/config/defaults/version.json'))['version'])")
+          if [ "app-v$version" != "$GITHUB_REF_NAME" ]; then
+            echo "version.json says $version but the tag is $GITHUB_REF_NAME"; exit 1
+          fi
       - run: python -m pip install -r installer/requirements.txt
       - name: Install NASM (faster MP4 encoding)
         run: |
@@ -50,6 +57,14 @@ jobs:
           $run dist/GiamSatGiaoThong/GiamSatGiaoThong --self-test clip.mp4 report.txt || code=$?
           cat report.txt
           exit $code
+      - name: Test that the package can update itself
+        timeout-minutes: 8
+        env:
+          PYTHONIOENCODING: utf-8
+        run: |
+          run=""
+          if [ "$RUNNER_OS" = "Linux" ]; then run="xvfb-run -a"; fi
+          $run python installer/check_update.py dist/GiamSatGiaoThong
       - uses: actions/upload-artifact@v4
         with:
           name: GiamSatGiaoThong-${{ runner.os }}
