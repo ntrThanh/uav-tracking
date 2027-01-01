@@ -8,7 +8,7 @@ import pytest
 
 APP = Path(__file__).resolve().parents[1] / "tracking_app"
 # A module may import the ones above it, never the ones below it.
-LAYERS = (("common", "engine"), ("config", "i18n"), ("catalog",),
+LAYERS = (("common", "engine"), ("config", "i18n"), ("catalog", "updates"),
           ("counting", "ocr", "plate", "rendering", "speed", "tracking", "vehicle"),
           ("pipeline", "storage"), ("sessions", "reporting"), ("plugins",), ("bootstrap",), ("remote",), ("ui",),
           ("__main__", "build_native", "check", "export_onnx", "quantize_onnx"))

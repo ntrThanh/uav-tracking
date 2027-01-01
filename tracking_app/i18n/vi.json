@@ -2,6 +2,21 @@
   "name": "Tiếng Việt",
   "text": {
     "Traffic monitor": "Giám sát giao thông",
+    "Version {version}": "Phiên bản {version}",
+    "Checking...": "Đang kiểm tra...",
+    "Downloading {percent}%": "Đang tải {percent}%",
+    "Restart to update": "Khởi động lại để cập nhật",
+    "Update to {version}": "Cập nhật lên {version}",
+    "Check for updates": "Kiểm tra cập nhật",
+    "You have the latest version.": "Bạn đang dùng bản mới nhất.",
+    "Download version {version} ({size} MB)?": "Tải phiên bản {version} ({size} MB)?",
+    "A video is being analyzed. Stop it and restart to finish the update?": "Đang phân tích video. Dừng lại và khởi động lại để cập nhật?",
+    "Restart now to finish the update?": "Khởi động lại ngay để hoàn tất cập nhật?",
+    "Updated to the new version.": "Đã cập nhật lên phiên bản mới.",
+    "The update failed. The old version was kept.": "Cập nhật không thành công. Ứng dụng vẫn giữ bản cũ.",
+    "Not enough free disk space for the update": "Ổ đĩa không đủ chỗ trống để cập nhật",
+    "The downloaded update is damaged": "Bản cập nhật tải về bị lỗi. Hãy thử lại",
+    "Could not reach the update server": "Không kết nối được máy chủ cập nhật. Hãy kiểm tra mạng",
     "Analyze": "Phân tích",
     "Results": "Kết quả",
     "Settings": "Cài đặt",
@@ -255,6 +270,10 @@
     "The disk is almost full, so video recording stopped": "Ổ đĩa sắp đầy nên đã ngừng ghi hình"
   },
   "errors": [
+    [
+      "Cannot write in the program folder: (.+)",
+      "Không ghi được vào thư mục ứng dụng: {0}. Hãy chuyển ứng dụng sang thư mục khác"
+    ],
     [
       "(\\w+) must be in the range \\(0, 1\\]",
       "{0} phải lớn hơn 0 và không quá 1"

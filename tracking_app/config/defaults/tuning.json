@@ -72,6 +72,18 @@
     "vehicle_quality": 98,
     "plate_quality": 95
   },
+  "updates": {
+    "releases_url": "https://api.github.com/repos/ntrThanh/uav-tracking/releases?per_page=30",
+    "tag_prefix": "app-v",
+    "packages": {"win32": "GiamSatGiaoThong-Windows.zip", "linux": "GiamSatGiaoThong-Linux.tar.gz"},
+    "check_on_start": true,
+    "timeout_s": 15.0,
+    "chunk_bytes": 262144,
+    "space_factor": 7.0,
+    "close_timeout_s": 60.0,
+    "retry_s": 20.0,
+    "retry_pause_s": 0.5
+  },
   "ui": {
     "default_language": "vi",
     "scenes": {"street": "coco_yolo11n_onnx", "drone": "visdrone_yolo11m_onnx"},

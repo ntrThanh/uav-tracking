@@ -13,6 +13,9 @@ Không cần cài Python hay gõ lệnh.
 
 Đổi ngôn ngữ Việt - Anh ở góc dưới bên trái.
 
+Cập nhật: khi có bản mới, góc dưới bên trái hiện nút "Cập nhật lên ...".
+Bấm nút và đợi ứng dụng khởi động lại. Kết quả và cài đặt được giữ nguyên.
+
 Windows có thể hiện "Windows protected your PC" vì ứng dụng chưa có chữ ký số:
 bấm "More info", rồi "Run anyway".
 

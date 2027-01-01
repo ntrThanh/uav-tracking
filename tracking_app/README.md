@@ -79,6 +79,13 @@ python installer/build.py
 
 The result is `dist/GiamSatGiaoThong-Linux.tar.gz` or `dist/GiamSatGiaoThong-Windows.zip`. A package only runs on the system it was built on; a Linux package needs a distribution at least as new as the build machine. The `Package desktop app` workflow in GitHub Actions builds and tests both. Pushing a tag such as `app-v1.0.0` also publishes both packages as a GitHub release, with the text of `installer/RELEASE_NOTES.md`. The packaged app stores results, settings and `app.log` in `%LOCALAPPDATA%\GiamSatGiaoThong` on Windows and `~/.local/share/GiamSatGiaoThong` on Linux. To check a built package, run `GiamSatGiaoThong --self-test VIDEO REPORT.txt`.
 
+### Publish a new version
+
+1. Change `version` in `config/defaults/version.json` and describe the changes in `installer/RELEASE_NOTES.md`.
+2. Commit, then push the tag with the same number, for example `git tag app-v1.2.0 && git push origin app-v1.2.0`.
+
+GitHub Actions builds and tests both packages, including an update of the package by itself, and publishes them only if everything passes. Installed copies from version 1.1.0 on look for a newer `app-v*` release when they start and show an update button in the sidebar. The download is checked against the SHA-256 published by GitHub. `tracking_app/updates/installation.py` describes how the files are replaced. A copy that runs from source only opens the release page; update it with `git pull`.
+
 ## Architecture
 
 The app is a modular monolith: one program made of modules with clear borders. A module may import only modules listed above it, and only through that module's `__init__.py` (`engine`, `common`, `config.paths` and `config.tuning` are the exceptions). `tests/test_architecture.py` checks these rules on every import.
@@ -88,6 +95,7 @@ The app is a modular monolith: one program made of modules with clear borders. A
 | `common/`, `engine/` | Small helpers; the ONNX runtime, frame source and tracking algorithms |
 | `config/`, `i18n/` | Paths, settings and tuning values; translations |
 | `catalog/` | List of built-in and user models |
+| `updates/` | Find, download and install a newer package |
 | `vehicle/`, `plate/`, `tracking/`, `ocr/`, `speed/`, `counting/`, `rendering/` | One feature each; they do not know each other |
 | `pipeline/`, `storage/` | Run the features on one frame; SQLite and evidence images |
 | `sessions/`, `reporting/` | Run a whole video or stream; flow, heatmaps and exported files |
@@ -103,6 +111,7 @@ The app is a modular monolith: one program made of modules with clear borders. A
 | `config/defaults/settings.json` | Default of every setting in the window |
 | `config/defaults/limits.json` | Allowed range of each setting |
 | `config/defaults/tuning.json` | Internal values: buffers, image quality, time limits, heatmap and window parameters |
+| `config/defaults/version.json` | Version of the app; equal to the release tag |
 | `config/defaults/migrations.json` | How settings saved by older versions are updated |
 | `ocr/plate_rules/vn.json` | Vietnamese plate rules and province codes |
 | `i18n/vi.json` | Vietnamese text |

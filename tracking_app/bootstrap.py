@@ -14,6 +14,7 @@ from tracking_app.config import Settings, paths
 from tracking_app.plugins import load_plugins
 from tracking_app.sessions import SessionRunner
 from tracking_app.storage import SessionStore
+from tracking_app.updates import ReleaseFeed, Updater, current_installation
 
 SETTINGS_RULES = (vehicle.SETTINGS_RULES, plate.SETTINGS_RULES, tracking.SETTINGS_RULES, ocr.SETTINGS_RULES,
                   speed.SETTINGS_RULES, counting.SETTINGS_RULES)
@@ -46,8 +47,9 @@ class Services:
 
     store: SessionStore
     runner: SessionRunner
+    updater: Updater
 
 
 def create_services() -> Services:
     store = SessionStore(paths.sessions_file())
-    return Services(store, SessionRunner(store))
+    return Services(store, SessionRunner(store), Updater(ReleaseFeed(), current_installation()))

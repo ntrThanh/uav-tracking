@@ -100,6 +100,20 @@ class RemoteTuning:
 
 
 @dataclass(frozen=True)
+class UpdateTuning:
+    releases_url: str
+    tag_prefix: str
+    packages: dict[str, str]  # sys.platform -> file name in the release.
+    check_on_start: bool
+    timeout_s: float
+    chunk_bytes: int
+    space_factor: float  # Free space needed, as a multiple of the download: archive, unpacked copy, new files.
+    close_timeout_s: float
+    retry_s: float
+    retry_pause_s: float
+
+
+@dataclass(frozen=True)
 class UiTuning:
     default_language: str
     scenes: dict[str, str]  # Scene -> vehicle model.
@@ -121,6 +135,7 @@ class Tuning:
     report: ReportTuning
     heatmap: HeatmapTuning
     remote: RemoteTuning
+    updates: UpdateTuning
     ui: UiTuning
 
 
@@ -134,3 +149,4 @@ def load_tuning() -> Tuning:
 
 
 TUNING = load_tuning()
+APP_VERSION: str = read_json(paths.DEFAULTS / "version.json")["version"]  # Equal to the release tag.
