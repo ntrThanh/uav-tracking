@@ -61,10 +61,10 @@ def self_test(video: str, report: str) -> int:
             lines.append(f"{'OK  ' if good else 'FAIL'} {settings.vehicle_model} + {settings.tracker}: "
                          f"{state['frames']} frames, {tracks} tracks, {state['error'] or 'no error'}")
         for model in catalog.ocr_models():
-            result = create_reader(replace(base, **model.settings)).read(sample_plate())
-            good = result is not None and result.text == SAMPLE_PLATE
+            text = (create_reader(replace(base, **model.settings)).read(sample_plate()) or ("",))[0]
+            good = text == SAMPLE_PLATE
             failed |= not good
-            lines.append(f"{'OK  ' if good else 'FAIL'} plate reader {model.label}: {result and result.text}")
+            lines.append(f"{'OK  ' if good else 'FAIL'} plate reader {model.label}: {text or None}")
         session = next(row["id"] for row in store.sessions() if store.time_range(row["id"]))
         store.set_count_line(session, CountLine(0.0, 0.5, 1.0, 0.5))
         for path in export_session(store, session, Path(folder) / "kết quả", FORMATS):
