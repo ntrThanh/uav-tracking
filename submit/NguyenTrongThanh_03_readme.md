@@ -11,7 +11,7 @@
 
 | Tệp | Nội dung |
 |---|---|
-| `NguyenTrongThanh_03_report.pdf` | Báo cáo đồ án môn học (PDF) |
+| `NguyenTrongThanh_03_report.pdf` | Báo cáo đồ án môn học (PDF), gồm ba chương và hai phụ lục |
 | `NguyenTrongThanh_03_presentation.pdf` | Slide trình chiếu (PDF) |
 | `NguyenTrongThanh_03_presentation.pptx` | Slide trình chiếu (PowerPoint) |
 | `NguyenTrongThanh_03_readme.md` | Tệp hướng dẫn này |
@@ -33,9 +33,9 @@
 
 | Tài nguyên | Đường dẫn | Ghi chú |
 |---|---|---|
-| **GitHub Repository (mã nguồn)** | https://github.com/ntrThanh/uav-tracking | Repo công khai, nhánh `main` (gồm mã nguồn nghiên cứu, ứng dụng desktop `tracking_app`, báo cáo LaTeX tại `report/`) |
-| **Bản đóng gói ứng dụng (Windows, Linux)** | https://github.com/ntrThanh/uav-tracking/releases/tag/app-v1.0.0 | Phiên bản 1.0.0 — giải nén và chạy ngay, không cần cài Python (xem mục 5) |
-| **Hugging Face Dataset (tập CCTV thực tế)** | https://huggingface.co/datasets/ntrThanh05/clips-tests-annotations | Công khai — 202 chuỗi video (~10 FPS, 18.472 ảnh, 132.731 box, 5.740 track), định dạng YOLO + MOTChallenge |
+| **GitHub Repository (mã nguồn)** | https://github.com/ntrThanh/uav-tracking | Repo công khai, nhánh `main` (gồm mã nguồn nghiên cứu, ứng dụng desktop `tracking_app`, báo cáo LaTeX tại `report/kltn/`) |
+| **Bản đóng gói ứng dụng (Windows, Linux)** | https://github.com/ntrThanh/uav-tracking/releases/tag/app-v1.1.0 | Phiên bản 1.1.0, tự cập nhật khi có bản mới — giải nén và chạy ngay, không cần cài Python (xem mục 5) |
+| **Hugging Face Dataset (tập CCTV thực tế)** | https://huggingface.co/datasets/ntrThanh05/clips-tests-annotations | Công khai — 202 chuỗi video (~10 FPS, 18.472 ảnh, 132.731 box, 5.740 track), nhãn sinh tự động, định dạng YOLO + MOTChallenge |
 | **Hugging Face Dataset (tập biển số xe)** | https://huggingface.co/datasets/ntrThanh05/vietnamese-license-plate-ocr-244 | Cần gửi yêu cầu truy cập — 244 ảnh biển số Việt Nam đã cắt kèm nhãn Pascal VOC, dùng để đánh giá bước đọc biển số (xem mục 3.3) |
 | **Kaggle Dataset (huấn luyện mô hình tìm biển số)** | https://www.kaggle.com/datasets/tanhphp/vietnamese-license-plates<br>https://www.kaggle.com/datasets/topkek69/vietnamese-license-plates-detection | Công khai — hai bộ ảnh biển số Việt Nam có nhãn hộp bao, dùng để huấn luyện mô hình tìm biển số `plate_yolo11s` (xem mục 3.4) |
 | **VisDrone2019 Dataset (chính thức)** | https://github.com/VisDrone/VisDrone-Dataset | VisDrone2019-DET (huấn luyện detector) và VisDrone2019-MOT (đánh giá tracking) |
@@ -113,6 +113,8 @@ data/clips-tests-annotations/
 └── inference_stats.json
 ```
 
+> **Lưu ý:** Nhãn trên Hugging Face là nhãn sinh tự động (YOLO26n + BoT-SORT). Các kết quả trên camera giao thông trong báo cáo dùng bản nhãn đã rà soát thủ công của 200 đoạn video (153.817 box, 3.447 quỹ đạo), được lưu riêng và chưa đưa lên Hugging Face.
+
 ### 3.3. Tập dữ liệu biển số xe Việt Nam
 
 Tập dữ liệu `ntrThanh05/vietnamese-license-plate-ocr-244` gồm **244 ảnh biển số đã cắt sẵn** (`.jpg`), mỗi ảnh kèm một tệp nhãn Pascal VOC (`.xml`) cùng tên; chuỗi ký tự của biển nằm ở trường `<object><name>`. Nhóm dùng tập này để đánh giá bước đọc biển số của ứng dụng, không dùng để huấn luyện.
@@ -130,14 +132,15 @@ hf download ntrThanh05/vietnamese-license-plate-ocr-244 --repo-type dataset --lo
 
 **Kết quả đọc biển số trên 244 ảnh:**
 
-| Phiên bản | Đọc đúng toàn bộ biển | Không đọc được |
+| Công cụ đọc | Đúng cả biển, không dùng luật | Đúng cả biển, có dùng luật |
 |---|---|---|
-| Trước cải tiến | 119/244 (48,8%) | 25 ảnh |
-| Sau cải tiến (bản hiện tại) | 178/244 (73,0%) | 8 ảnh |
+| PaddleOCR (mặc định) | 129/244 (53%) | 178/244 (73%) |
+| fast-plate-ocr XS | 192/244 (79%) | 198/244 (81%) |
+| fast-plate-ocr S | 202/244 (83%) | 205/244 (84%) |
 
-Một biển chỉ được tính là đúng khi khớp tất cả ký tự, không xét dấu gạch, dấu chấm và khoảng trắng. Bản hiện tại dùng khung chữ nghiêng, xoay thẳng dòng chữ trước khi đọc, phóng to ảnh 3 lần và mở rộng luật định dạng biển số Việt Nam.
+Một biển chỉ được tính là đúng khi khớp tất cả ký tự, không xét dấu gạch, dấu chấm và khoảng trắng. PaddleOCR là công cụ mặc định của ứng dụng: ảnh được phóng to 3 lần, dòng chữ được xoay thẳng trước khi đọc, sau đó kết quả được sửa theo luật định dạng biển số Việt Nam. Kết quả đầy đủ của năm công cụ ở mục 3.2.6 của báo cáo.
 
-> **Lưu ý:** Cấu hình hiện tại được chọn trên chính 244 ảnh này, nên con số 73,0% có thể cao hơn kết quả trên dữ liệu mới.
+> **Lưu ý:** Cấu hình PaddleOCR và bộ luật được hoàn thiện trên chính 244 ảnh này, nên các con số trên có thể cao hơn kết quả trên dữ liệu mới.
 
 ### 3.4. Dữ liệu huấn luyện mô hình tìm biển số
 
@@ -204,17 +207,17 @@ uav-tracking/
 │   ├── export_onnx.py              # Xuất checkpoint YOLO .pt sang .onnx
 │   ├── quantize_onnx.py            # Lượng tử hóa và kiểm chứng mô hình ONNX (INT8/W8A16)
 │   ├── engine/                     # Runtime ONNX độc lập, đọc nguồn video/RTSP/USB và bộ tracker
-│   ├── vehicle/, plate/, ocr/      # Các khối phát hiện xe, phát hiện biển số và đọc biển số (PP-OCRv5 ONNX)
+│   ├── vehicle/, plate/, ocr/      # Các khối phát hiện xe, phát hiện biển số và đọc biển số (PP-OCRv5, fast-plate-ocr)
 │   ├── pipeline/, tracking/        # Ghép nối pipeline suy luận theo từng khung hình
 │   ├── native/                     # Phần Rust: đếm xe, thống kê lưu lượng, ghi tệp và mã hóa MP4
 │   ├── plugins/                    # Thư mục mở rộng backend tùy chỉnh
-│   ├── models/                     # Mô hình ONNX (OCR PP-OCRv5 kèm sẵn; YOLO .onnx đặt trong vehicle/, plate/)
+│   ├── models/                     # Mô hình ONNX (PP-OCRv5 và fast-plate-ocr kèm sẵn; YOLO .onnx đặt trong vehicle/, plate/)
 │   └── ui/                         # Giao diện desktop Tkinter (desktop.py, live_page.py, results_page.py, ...)
 ├── installer/                      # Đóng gói ứng dụng cho Windows và Linux
 ├── results/tables/                 # Các bảng kết quả thực nghiệm (CSV)
 ├── tests/                          # Bộ kiểm thử tự động (engine, tracking_app, OCR, heatmap)
 ├── docs/                           # Tài liệu kỹ thuật, thiết kế kiến trúc và ôn vấn đáp
-├── report/                         # Mã nguồn LaTeX (main.tex, figures/, compile.sh) và main.pdf
+├── report/kltn/                    # Báo cáo nộp: mã nguồn LaTeX (main.tex, chuong/, hinh/, compile.sh) và main.pdf
 └── submit/                         # Các tệp đóng gói nộp đồ án
 ```
 
@@ -226,23 +229,23 @@ uav-tracking/
 
 ### Cách 1: Tải bản đóng gói (khuyên dùng)
 
-Bản đóng gói đã có sẵn Python, thư viện và toàn bộ mô hình, không cần cài đặt gì thêm. Tải tại trang phát hành https://github.com/ntrThanh/uav-tracking/releases/tag/app-v1.0.0:
+Bản đóng gói đã có sẵn Python, thư viện và toàn bộ mô hình, không cần cài đặt gì thêm. Tải tại trang phát hành https://github.com/ntrThanh/uav-tracking/releases/tag/app-v1.1.0:
 
 | Hệ điều hành | Tệp tải về | Dung lượng |
 |---|---|---|
-| Windows 64-bit | https://github.com/ntrThanh/uav-tracking/releases/download/app-v1.0.0/GiamSatGiaoThong-Windows.zip | 248 MB |
-| Linux 64-bit (Ubuntu 22.04 trở lên) | https://github.com/ntrThanh/uav-tracking/releases/download/app-v1.0.0/GiamSatGiaoThong-Linux.tar.gz | 278 MB |
+| Windows 64-bit | https://github.com/ntrThanh/uav-tracking/releases/download/app-v1.1.0/GiamSatGiaoThong-Windows.zip | 255 MB |
+| Linux 64-bit (Ubuntu 22.04 trở lên) | https://github.com/ntrThanh/uav-tracking/releases/download/app-v1.1.0/GiamSatGiaoThong-Linux.tar.gz | 285 MB |
 
 - **Windows:** giải nén toàn bộ tệp `.zip`, mở thư mục `GiamSatGiaoThong` rồi bấm đúp vào `GiamSatGiaoThong.exe`. Nếu hiện "Windows protected your PC" (ứng dụng chưa có chữ ký số), bấm **More info**, rồi **Run anyway**.
 - **Linux:** giải nén rồi bấm đúp vào `GiamSatGiaoThong`, hoặc chạy các lệnh sau:
 
 ```bash
-curl -fLO https://github.com/ntrThanh/uav-tracking/releases/download/app-v1.0.0/GiamSatGiaoThong-Linux.tar.gz
+curl -fLO https://github.com/ntrThanh/uav-tracking/releases/download/app-v1.1.0/GiamSatGiaoThong-Linux.tar.gz
 tar -xzf GiamSatGiaoThong-Linux.tar.gz
 ./GiamSatGiaoThong/GiamSatGiaoThong
 ```
 
-Bản đóng gói lưu kết quả và cài đặt tại `%LOCALAPPDATA%\GiamSatGiaoThong` (Windows) hoặc `~/.local/share/GiamSatGiaoThong` (Linux). Cách sử dụng xem ở mục 6.
+Bản đóng gói lưu kết quả và cài đặt tại `%LOCALAPPDATA%\GiamSatGiaoThong` (Windows) hoặc `~/.local/share/GiamSatGiaoThong` (Linux). Khi có phiên bản mới, góc dưới bên trái ứng dụng hiện nút **Cập nhật lên ...**; bấm nút để tải và khởi động lại bằng bản mới, kết quả và cài đặt được giữ nguyên. Cách sử dụng xem ở mục 6.
 
 ### Cách 2: Chạy từ mã nguồn
 
@@ -274,7 +277,7 @@ python -m tracking_app.build_native
 
 #### Bước 3: Chuẩn bị mô hình ONNX
 
-- **Mô hình OCR biển số (PP-OCRv5)** đã có sẵn trong repo tại `tracking_app/models/ocr/` (gồm `PP-OCRv5_mobile_det/inference.onnx` và `latin_PP-OCRv5_mobile_rec/inference.onnx`).
+- **Mô hình OCR biển số (PP-OCRv5)** đã có sẵn trong repo tại `tracking_app/models/ocr/` (gồm `PP-OCRv5_mobile_det/inference.onnx` và `latin_PP-OCRv5_mobile_rec/inference.onnx`). Repo còn kèm hai mô hình fast-plate-ocr bản S và XS (`fast_plate_s/`, `fast_plate_xs/`), chọn trong phần cài đặt nâng cao.
 - **3 mô hình YOLO ONNX** (`yolo11n.onnx`, `best_yolo11m.onnx`, `plate_yolo11s.onnx`) không lưu trên Git do dung lượng lớn mà đăng tại [GitHub Releases `models-v1`](https://github.com/ntrThanh/uav-tracking/releases/tag/models-v1). Tải về bằng các lệnh sau (khoảng 130 MB), chạy từ thư mục gốc của repo; trên Windows PowerShell thay `curl` bằng `curl.exe`:
 
 ```bash
@@ -349,7 +352,7 @@ Giao diện có tiếng Việt và tiếng Anh, đổi ở góc dưới bên tr�
 - **Cảnh quay:** **Camera đường phố** (YOLO11n) hoặc **Drone** (YOLO11m tinh chỉnh trên VisDrone).
 - **Xử lý:** **Nhanh** (xử lý 1 trên 3 khung hình) hoặc **Kỹ** (xử lý mọi khung hình).
 - **Giới hạn tốc độ (km/h):** ngưỡng để đánh dấu xe quá tốc độ.
-- **Hiện nâng cao:** mở toàn bộ tham số, gồm mô hình và ngưỡng phát hiện, 5 thuật toán theo vết (`bytetrack`, `botsort`, `ocsort`, `deepsort`, `sort`), bộ đọc chữ, cách xử lý ảnh biển số và định dạng biển số Việt Nam (`vn`).
+- **Hiện nâng cao:** mở toàn bộ tham số, gồm mô hình và ngưỡng phát hiện, 5 thuật toán theo vết (`bytetrack`, `botsort`, `ocsort`, `deepsort`, `sort`), bộ đọc chữ (mặc định PaddleOCR, có thể chọn fast-plate-ocr bản S hoặc XS), cách xử lý ảnh biển số và định dạng biển số Việt Nam (`vn`).
 - Mỗi thẻ nâng cao có nút **Lưu** và **Mặc định** riêng.
 
 ---
